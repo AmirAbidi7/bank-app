@@ -8,13 +8,18 @@ import org.hibernate.annotations.CreationTimestamp;
 import org.hibernate.annotations.UpdateTimestamp;
 import org.hibernate.validator.constraints.Length;
 
+import com.bank.app.account.enums.AccountStatus;
+
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
 import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Pattern;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.PositiveOrZero;
 import lombok.AllArgsConstructor;
@@ -28,7 +33,7 @@ import lombok.NoArgsConstructor;
 public class Account {
   @Id
   @GeneratedValue(strategy = GenerationType.UUID)
-  private UUID iUuid;
+  private UUID id;
 
   @Length(min = 2, max = 20)
   private String name;
@@ -48,15 +53,19 @@ public class Account {
   @PositiveOrZero
   private BigDecimal balance;
 
-  @Positive
+  @Pattern(regexp = "\\d{8}")
   private String phoneNumber;
+
+  @NotNull
+  @Enumerated(EnumType.STRING)
+  private AccountStatus status = AccountStatus.ACTIVE;
 
   @CreationTimestamp
   private Instant createdAt;
 
   @UpdateTimestamp
-  private Instant UpdatedAt;
+  private Instant updatedAt;
 
   @NotNull
-  private String userId;
+  private UUID userId;
 }
