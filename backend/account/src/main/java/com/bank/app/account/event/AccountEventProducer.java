@@ -2,7 +2,13 @@ package com.bank.app.account.event;
 
 import java.util.UUID;
 
+import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
+
+import com.bank.app.account.dto.CreditCompletedEvent;
+import com.bank.app.account.dto.CreditFailedEvent;
+import com.bank.app.account.dto.DebitCompletedEvent;
+import com.bank.app.account.dto.DebitFailedEvent;
 
 import lombok.AllArgsConstructor;
 
@@ -10,17 +16,26 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor
 public class AccountEventProducer {
 
-  // TODO: Inject KafkaTemplate<String, String> once Kafka event types are defined
+  private final KafkaTemplate<String, Object> kafkaTemplate;
 
   public void publishDebitCompleted(UUID accountId, UUID transferId, java.math.BigDecimal newBalance) {
-    // TODO: create DebitCompletedEvent record, serialize to JSON, send to "debit-completed" topic
+    DebitCompletedEvent event = new DebitCompletedEvent(accountId, transferId, newBalance);
+    kafkaTemplate.send("debit-completed", event);
   }
 
   public void publishDebitFailed(UUID accountId, UUID transferId, String reason) {
-    // TODO: create DebitFailedEvent record, serialize to JSON, send to "debit-failed" topic
+    DebitFailedEvent event = new DebitFailedEvent(accountId, transferId, reason);
+    kafkaTemplate.send("debit-failed", event);
   }
 
   public void publishCreditCompleted(UUID accountId, UUID transferId, java.math.BigDecimal newBalance) {
-    // TODO: create CreditCompletedEvent record, serialize to JSON, send to "credit-completed" topic
+    CreditCompletedEvent event = new CreditCompletedEvent(accountId, transferId, newBalance);
+    kafkaTemplate.send("credit-completed", event);
+  }
+
+  public void publishCreditFailed(UUID accountId, UUID transferId, String reason) {
+    CreditFailedEvent event = new CreditFailedEvent(accountId, transferId, reason);
+    kafkaTemplate.send("credit-failed", event);
+
   }
 }

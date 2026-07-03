@@ -1,7 +1,10 @@
 package com.bank.app.account.event;
 
+import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
+import com.bank.app.account.dto.CreditRequest;
+import com.bank.app.account.dto.DebitRequest;
 import com.bank.app.account.service.AccountService;
 
 import lombok.AllArgsConstructor;
@@ -12,9 +15,13 @@ public class AccountEventConsumer {
 
   private final AccountService accountService;
 
-  // TODO: add @KafkaListener(topics = "debit-requested") — parse JSON into DebitRequestedEvent,
-  //       then call accountService.debit(request.accountId(), request.amount(), request.transferId())
+  @KafkaListener(topics = "debit-requested")
+  public void debitRequestedEvent(DebitRequest debitRequest) {
+    accountService.debit(debitRequest.accountId(), debitRequest.amount(), debitRequest.transferId());
+  }
 
-  // TODO: add @KafkaListener(topics = "credit-requested") — parse JSON into CreditRequestedEvent,
-  //       then call accountService.credit(request.accountId(), request.amount(), request.transferId())
+  @KafkaListener(topics = "credit-requested")
+  public void creditRequestedEvent(CreditRequest creditRequest) {
+    accountService.credit(creditRequest.accountId(), creditRequest.amount(), creditRequest.transferId());
+  }
 }

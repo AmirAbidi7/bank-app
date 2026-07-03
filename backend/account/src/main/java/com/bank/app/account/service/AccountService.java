@@ -71,19 +71,19 @@ public class AccountService {
         .orElseThrow(() -> new IllegalArgumentException("Account not found"));
 
     if (account.getStatus() != AccountStatus.ACTIVE) {
-      // TODO: eventProducer.publishDebitFailed(accountId, transferId, "Account is " + account.getStatus().name().toLowerCase());
+      eventProducer.publishDebitFailed(accountId, transferId, "Account is " + account.getStatus().name().toLowerCase());
       throw new IllegalStateException("Account is " + account.getStatus().name().toLowerCase());
     }
 
     if (account.getBalance().compareTo(amount) < 0) {
-      // TODO: eventProducer.publishDebitFailed(accountId, transferId, "Insufficient funds");
+      eventProducer.publishDebitFailed(accountId, transferId, "Insufficient funds");
       throw new IllegalStateException("Insufficient funds");
     }
 
     account.setBalance(account.getBalance().subtract(amount));
     accountRepository.save(account);
 
-    // TODO: eventProducer.publishDebitCompleted(accountId, transferId, account.getBalance());
+    eventProducer.publishDebitCompleted(accountId, transferId, account.getBalance());
   }
 
   @Transactional
@@ -96,14 +96,14 @@ public class AccountService {
         .orElseThrow(() -> new IllegalArgumentException("Account not found"));
 
     if (account.getStatus() == AccountStatus.CLOSED) {
-      // TODO: eventProducer.publishCreditFailed(accountId, transferId, "Account is closed");
+      eventProducer.publishCreditFailed(accountId, transferId, "Account is closed");
       throw new IllegalStateException("Account is closed");
     }
 
     account.setBalance(account.getBalance().add(amount));
     accountRepository.save(account);
 
-    // TODO: eventProducer.publishCreditCompleted(accountId, transferId, account.getBalance());
+    eventProducer.publishCreditCompleted(accountId, transferId, account.getBalance());
   }
 
   @Transactional
