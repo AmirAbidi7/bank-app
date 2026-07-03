@@ -1,7 +1,9 @@
 package com.bank.app.account.service;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 import org.springframework.stereotype.Service;
@@ -11,9 +13,11 @@ import com.bank.app.account.dto.AccountDetails;
 import com.bank.app.account.dto.BalanceResponse;
 import com.bank.app.account.dto.CreateAccountRequest;
 import com.bank.app.account.entity.Account;
+import com.bank.app.account.entity.ProcessedEvent;
 import com.bank.app.account.enums.AccountStatus;
 import com.bank.app.account.kafka.AccountEventProducer;
 import com.bank.app.account.repository.AccountRepository;
+import com.bank.app.account.repository.ProcessedEventRepository;
 
 import lombok.AllArgsConstructor;
 
@@ -21,6 +25,7 @@ import lombok.AllArgsConstructor;
 @AllArgsConstructor
 public class AccountService {
 
+  private final ProcessedEventRepository processedEventRepository;
   private final AccountRepository accountRepository;
   private final AccountEventProducer eventProducer;
 
@@ -63,6 +68,10 @@ public class AccountService {
 
   @Transactional
   public void debit(UUID accountId, BigDecimal amount, UUID transferId) {
+    Optional<ProcessedEvent> processedEvent = processedEventRepository.findById(String.format("%s:debit", transferId));
+    if (!processedEvent.isEmpty()) {
+      return;
+    }
     if (amount.compareTo(BigDecimal.ZERO) <= 0) {
       throw new IllegalArgumentException("Debit amount must be positive");
     }
@@ -83,11 +92,16 @@ public class AccountService {
     account.setBalance(account.getBalance().subtract(amount));
     accountRepository.save(account);
 
+    processedEventRepository.save(new ProcessedEvent(String.format("%s:debit", transferId), Instant.now()));
     eventProducer.publishDebitCompleted(accountId, transferId, account.getBalance());
   }
 
   @Transactional
   public void credit(UUID accountId, BigDecimal amount, UUID transferId) {
+    Optional<ProcessedEvent> processedEvent = processedEventRepository.findById(String.format("%s:credit", transferId));
+    if (!processedEvent.isEmpty()) {
+      return;
+    }
     if (amount.compareTo(BigDecimal.ZERO) <= 0) {
       throw new IllegalArgumentException("Credit amount must be positive");
     }
@@ -103,7 +117,33 @@ public class AccountService {
     account.setBalance(account.getBalance().add(amount));
     accountRepository.save(account);
 
+    processedEventRepository.save(new ProcessedEvent(String.format("%s:credit", transferId), Instant.now()));
     eventProducer.publishCreditCompleted(accountId, transferId, account.getBalance());
+  }
+
+  @Transactional
+  public void reverseDebit(UUID accountId, BigDecimal amount, UUID transferId) {
+    Optional<ProcessedEvent> processedEvent = processedEventRepository.findById(String.format("%s:reverse-debit", transferId));
+    if (!processedEvent.isEmpty()) {
+      return;
+    }
+    if (amount.compareTo(BigDecimal.ZERO) <= 0) {
+      throw new IllegalArgumentException("Credit amount must be positive");
+    }
+
+    var account = accountRepository.findByIdWithLocking(accountId)
+        .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+
+    if (account.getStatus() == AccountStatus.CLOSED) {
+      eventProducer.publishReversalFailed(accountId, transferId, "Reversal Failed, please contact customer support ");
+      throw new IllegalStateException("Account is closed");
+    }
+
+    account.setBalance(account.getBalance().add(amount));
+    accountRepository.save(account);
+
+    processedEventRepository.save(new ProcessedEvent(String.format("%s:reverse-debit", transferId), Instant.now()));
+    eventProducer.publishReversalCompleted(accountId, transferId, account.getBalance());
   }
 
   @Transactional

@@ -1,5 +1,6 @@
 package com.bank.app.account.kafka;
 
+import java.math.BigDecimal;
 import java.util.UUID;
 
 import org.springframework.kafka.core.KafkaTemplate;
@@ -38,4 +39,16 @@ public class AccountEventProducer {
     kafkaTemplate.send("credit-failed", event);
 
   }
+
+  public void publishReversalCompleted(UUID accountId, UUID transferId, BigDecimal balance) {
+    CreditCompletedEvent event = new CreditCompletedEvent(accountId, transferId, balance);
+    kafkaTemplate.send("reversal-completed", event);
+  }
+
+  public void publishReversalFailed(UUID accountId, UUID transferId, String reason) {
+    CreditFailedEvent event = new CreditFailedEvent(accountId, transferId, reason);
+    kafkaTemplate.send("reversal-failed", event);
+
+  }
+
 }
