@@ -1,7 +1,8 @@
 package com.bank.app.account.event;
 
-import java.util.*;
+import java.math.BigDecimal;
+import java.util.UUID;
 
-public record TransferEvent(Integer amount, UUID senderId, UUID recipientId) {
+public record TransferEvent(BigDecimal amount, UUID senderId, UUID recipientId) {
 
 }
