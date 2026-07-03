@@ -1,14 +1,14 @@
-package com.bank.app.account.event;
+package com.bank.app.account.kafka;
 
 import java.util.UUID;
 
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
-import com.bank.app.account.dto.CreditCompletedEvent;
-import com.bank.app.account.dto.CreditFailedEvent;
-import com.bank.app.account.dto.DebitCompletedEvent;
-import com.bank.app.account.dto.DebitFailedEvent;
+import com.bank.app.account.event.CreditCompletedEvent;
+import com.bank.app.account.event.CreditFailedEvent;
+import com.bank.app.account.event.DebitCompletedEvent;
+import com.bank.app.account.event.DebitFailedEvent;
 
 import lombok.AllArgsConstructor;
 

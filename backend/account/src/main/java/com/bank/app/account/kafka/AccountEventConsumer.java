@@ -1,10 +1,10 @@
-package com.bank.app.account.event;
+package com.bank.app.account.kafka;
 
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.stereotype.Component;
 
-import com.bank.app.account.dto.CreditRequest;
-import com.bank.app.account.dto.DebitRequest;
+import com.bank.app.account.event.CreditRequest;
+import com.bank.app.account.event.DebitRequest;
 import com.bank.app.account.service.AccountService;
 
 import lombok.AllArgsConstructor;

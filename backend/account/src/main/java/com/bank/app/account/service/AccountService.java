@@ -12,7 +12,7 @@ import com.bank.app.account.dto.BalanceResponse;
 import com.bank.app.account.dto.CreateAccountRequest;
 import com.bank.app.account.entity.Account;
 import com.bank.app.account.enums.AccountStatus;
-import com.bank.app.account.event.AccountEventProducer;
+import com.bank.app.account.kafka.AccountEventProducer;
 import com.bank.app.account.repository.AccountRepository;
 
 import lombok.AllArgsConstructor;

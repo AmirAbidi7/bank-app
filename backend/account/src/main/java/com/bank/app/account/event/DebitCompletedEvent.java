@@ -1,4 +1,4 @@
-package com.bank.app.account.dto;
+package com.bank.app.account.event;
 
 import java.util.*;
 
