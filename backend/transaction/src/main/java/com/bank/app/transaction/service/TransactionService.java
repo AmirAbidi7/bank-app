@@ -72,7 +72,7 @@ public class TransactionService {
     }
 
     processedEventRepository.save(new ProcessedEvent(processedKey));
-    eventProducer.publishCreditRequest(event.accountId(), event.transferId(), transaction.getAmount());
+    eventProducer.publishCreditRequest(transaction.getRecipientID(), event.transferId(), transaction.getAmount());
   }
 
   @Transactional

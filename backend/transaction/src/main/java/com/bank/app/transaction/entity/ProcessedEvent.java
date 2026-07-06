@@ -6,8 +6,14 @@ import org.hibernate.annotations.CreationTimestamp;
 
 import jakarta.persistence.Entity;
 import jakarta.persistence.Id;
+import lombok.AllArgsConstructor;
+import lombok.Data;
+import lombok.NoArgsConstructor;
 
 @Entity
+@Data
+@AllArgsConstructor
+@NoArgsConstructor
 public class ProcessedEvent {
 
   @Id
@@ -16,25 +22,8 @@ public class ProcessedEvent {
   @CreationTimestamp
   private Instant processedAt;
 
-  public ProcessedEvent() {}
-
   public ProcessedEvent(String key) {
     this.key = key;
   }
 
-  public String getKey() {
-    return key;
-  }
-
-  public void setKey(String key) {
-    this.key = key;
-  }
-
-  public Instant getProcessedAt() {
-    return processedAt;
-  }
-
-  public void setProcessedAt(Instant processedAt) {
-    this.processedAt = processedAt;
-  }
 }
