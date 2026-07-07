@@ -1,11 +1,14 @@
 package com.bank.app.account.kafka;
 
 import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Component;
 
+import com.bank.app.account.event.CashDepositedEvent;
+import com.bank.app.account.event.CashWithdrawnEvent;
 import com.bank.app.account.event.CreditCompletedEvent;
 import com.bank.app.account.event.CreditFailedEvent;
 import com.bank.app.account.event.DebitCompletedEvent;
@@ -49,6 +52,16 @@ public class AccountEventProducer {
     CreditFailedEvent event = new CreditFailedEvent(accountId, transferId, reason);
     kafkaTemplate.send("reversal-failed", event);
 
+  }
+
+  public void publishCashDeposited(UUID accountId, UUID operationId, BigDecimal amount) {
+    var event = new CashDepositedEvent(accountId, operationId, amount, Instant.now());
+    kafkaTemplate.send("cash-deposited", event);
+  }
+
+  public void publishCashWithdrawn(UUID accountId, UUID operationId, BigDecimal amount) {
+    var event = new CashWithdrawnEvent(accountId, operationId, amount, Instant.now());
+    kafkaTemplate.send("cash-withdrawn", event);
   }
 
 }

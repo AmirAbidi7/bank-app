@@ -31,11 +31,16 @@ import com.bank.app.account.dto.BalanceResponse;
 import com.bank.app.account.dto.CreateAccountRequest;
 import java.time.Instant;
 
+import com.bank.app.account.dto.CashOperationRequest;
+import com.bank.app.account.dto.CashOperationResponse;
 import com.bank.app.account.entity.Account;
+import com.bank.app.account.entity.CashOperation;
 import com.bank.app.account.entity.ProcessedEvent;
 import com.bank.app.account.enums.AccountStatus;
+import com.bank.app.account.enums.CashOperationStatus;
 import com.bank.app.account.kafka.AccountEventProducer;
 import com.bank.app.account.repository.AccountRepository;
+import com.bank.app.account.repository.CashOperationRepository;
 import com.bank.app.account.repository.ProcessedEventRepository;
 
 @ExtendWith(MockitoExtension.class)
@@ -49,6 +54,9 @@ class AccountServiceTest {
 
   @Mock
   private ProcessedEventRepository processedEventRepository;
+
+  @Mock
+  private CashOperationRepository cashOperationRepository;
 
   @InjectMocks
   private AccountService accountService;
@@ -464,5 +472,191 @@ class AccountServiceTest {
     assertThatThrownBy(() -> accountService.closeAccount(accountId, userId))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("non-zero balance");
+  }
+
+  // ──────────────────────────────────────────────
+  // 11. deposit
+  // ──────────────────────────────────────────────
+
+  @Test
+  void deposit_happyPath_creditsAndPublishesCashDeposited() {
+    var request = new CashOperationRequest(new BigDecimal("50.00"), null);
+    when(processedEventRepository.findById(any())).thenReturn(Optional.empty());
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+    when(cashOperationRepository.save(any(CashOperation.class))).thenAnswer(inv -> {
+      var op = inv.getArgument(0, CashOperation.class);
+      op.setId(UUID.randomUUID());
+      return op;
+    });
+
+    var result = accountService.deposit(accountId, request);
+
+    assertThat(result.status()).isEqualTo(CashOperationStatus.COMPLETED);
+    assertThat(activeAccount.getBalance()).isEqualByComparingTo("150.00");
+    verify(eventProducer).publishCashDeposited(eq(accountId), any(), eq(new BigDecimal("50.00")));
+  }
+
+  @Test
+  void deposit_closedAccount_setsFailedStatus() {
+    activeAccount.setStatus(AccountStatus.CLOSED);
+    var request = new CashOperationRequest(new BigDecimal("50.00"), null);
+    when(processedEventRepository.findById(any())).thenReturn(Optional.empty());
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(cashOperationRepository.save(any(CashOperation.class))).thenAnswer(inv -> {
+      var op = inv.getArgument(0, CashOperation.class);
+      op.setId(UUID.randomUUID());
+      return op;
+    });
+
+    var result = accountService.deposit(accountId, request);
+
+    assertThat(result.status()).isEqualTo(CashOperationStatus.FAILED);
+    assertThat(result.failureReason()).contains("closed");
+    verify(eventProducer, never()).publishCashDeposited(any(), any(), any());
+  }
+
+  @Test
+  void deposit_frozenAccount_succeeds() {
+    activeAccount.setStatus(AccountStatus.FROZEN);
+    var request = new CashOperationRequest(new BigDecimal("25.00"), null);
+    when(processedEventRepository.findById(any())).thenReturn(Optional.empty());
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+    when(cashOperationRepository.save(any(CashOperation.class))).thenAnswer(inv -> {
+      var op = inv.getArgument(0, CashOperation.class);
+      op.setId(UUID.randomUUID());
+      return op;
+    });
+
+    var result = accountService.deposit(accountId, request);
+
+    assertThat(result.status()).isEqualTo(CashOperationStatus.COMPLETED);
+    assertThat(activeAccount.getBalance()).isEqualByComparingTo("125.00");
+  }
+
+  @Test
+  void deposit_withIdempotencyKey_returnsExisting() {
+    var request = new CashOperationRequest(new BigDecimal("50.00"), "dup-key");
+    var existingOp = new CashOperation();
+    existingOp.setId(UUID.randomUUID());
+    existingOp.setStatus(CashOperationStatus.COMPLETED);
+    existingOp.setAccountId(accountId);
+    existingOp.setAmount(new BigDecimal("50.00"));
+    when(cashOperationRepository.findByIdempotencyKey("dup-key")).thenReturn(Optional.of(existingOp));
+
+    var result = accountService.deposit(accountId, request);
+
+    assertThat(result.id()).isEqualTo(existingOp.getId());
+    verify(accountRepository, never()).findByIdWithLocking(any());
+  }
+
+  @Test
+  void deposit_idempotencyFailure_returnsCachedFailedResult() {
+    var request = new CashOperationRequest(new BigDecimal("50.00"), "dup-fail");
+    var existingOp = new CashOperation();
+    existingOp.setId(UUID.randomUUID());
+    existingOp.setStatus(CashOperationStatus.FAILED);
+    existingOp.setFailureReason("Account is closed");
+    existingOp.setAccountId(accountId);
+    existingOp.setAmount(new BigDecimal("50.00"));
+    when(cashOperationRepository.findByIdempotencyKey("dup-fail")).thenReturn(Optional.of(existingOp));
+
+    var result = accountService.deposit(accountId, request);
+
+    assertThat(result.status()).isEqualTo(CashOperationStatus.FAILED);
+    assertThat(result.failureReason()).isEqualTo("Account is closed");
+  }
+
+  // ──────────────────────────────────────────────
+  // 12. withdraw
+  // ──────────────────────────────────────────────
+
+  @Test
+  void withdraw_happyPath_debitsAndPublishesCashWithdrawn() {
+    var request = new CashOperationRequest(new BigDecimal("30.00"), null);
+    when(processedEventRepository.findById(any())).thenReturn(Optional.empty());
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+    when(cashOperationRepository.save(any(CashOperation.class))).thenAnswer(inv -> {
+      var op = inv.getArgument(0, CashOperation.class);
+      op.setId(UUID.randomUUID());
+      return op;
+    });
+
+    var result = accountService.withdraw(accountId, request);
+
+    assertThat(result.status()).isEqualTo(CashOperationStatus.COMPLETED);
+    assertThat(activeAccount.getBalance()).isEqualByComparingTo("70.00");
+    verify(eventProducer).publishCashWithdrawn(eq(accountId), any(), eq(new BigDecimal("30.00")));
+  }
+
+  @Test
+  void withdraw_insufficientFunds_setsFailedStatus() {
+    var request = new CashOperationRequest(new BigDecimal("150.00"), null);
+    when(processedEventRepository.findById(any())).thenReturn(Optional.empty());
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(cashOperationRepository.save(any(CashOperation.class))).thenAnswer(inv -> {
+      var op = inv.getArgument(0, CashOperation.class);
+      op.setId(UUID.randomUUID());
+      return op;
+    });
+
+    var result = accountService.withdraw(accountId, request);
+
+    assertThat(result.status()).isEqualTo(CashOperationStatus.FAILED);
+    assertThat(result.failureReason()).contains("Insufficient");
+    verify(eventProducer, never()).publishCashWithdrawn(any(), any(), any());
+  }
+
+  @Test
+  void withdraw_frozenAccount_setsFailedStatus() {
+    activeAccount.setStatus(AccountStatus.FROZEN);
+    var request = new CashOperationRequest(new BigDecimal("10.00"), null);
+    when(processedEventRepository.findById(any())).thenReturn(Optional.empty());
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(cashOperationRepository.save(any(CashOperation.class))).thenAnswer(inv -> {
+      var op = inv.getArgument(0, CashOperation.class);
+      op.setId(UUID.randomUUID());
+      return op;
+    });
+
+    var result = accountService.withdraw(accountId, request);
+
+    assertThat(result.status()).isEqualTo(CashOperationStatus.FAILED);
+    assertThat(result.failureReason()).contains("frozen");
+  }
+
+  @Test
+  void withdraw_closedAccount_setsFailedStatus() {
+    activeAccount.setStatus(AccountStatus.CLOSED);
+    var request = new CashOperationRequest(new BigDecimal("10.00"), null);
+    when(processedEventRepository.findById(any())).thenReturn(Optional.empty());
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(cashOperationRepository.save(any(CashOperation.class))).thenAnswer(inv -> {
+      var op = inv.getArgument(0, CashOperation.class);
+      op.setId(UUID.randomUUID());
+      return op;
+    });
+
+    var result = accountService.withdraw(accountId, request);
+    assertThat(result.status()).isEqualTo(CashOperationStatus.FAILED);
+    assertThat(result.failureReason()).contains("closed");
+  }
+
+  @Test
+  void withdraw_withIdempotencyKey_returnsExisting() {
+    var request = new CashOperationRequest(new BigDecimal("30.00"), "withdraw-dup");
+    var existingOp = new CashOperation();
+    existingOp.setId(UUID.randomUUID());
+    existingOp.setStatus(CashOperationStatus.COMPLETED);
+    existingOp.setAccountId(accountId);
+    existingOp.setAmount(new BigDecimal("30.00"));
+    when(cashOperationRepository.findByIdempotencyKey("withdraw-dup")).thenReturn(Optional.of(existingOp));
+
+    var result = accountService.withdraw(accountId, request);
+
+    assertThat(result.id()).isEqualTo(existingOp.getId());
+    verify(accountRepository, never()).findByIdWithLocking(any());
   }
 }

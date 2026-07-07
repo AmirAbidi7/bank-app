@@ -27,6 +27,8 @@ import com.bank.app.notification.client.AccountClient;
 import com.bank.app.notification.entity.ProcessedEvent;
 import com.bank.app.notification.entity.Receipt;
 import com.bank.app.notification.enums.NotificationStatus;
+import com.bank.app.notification.event.CashDepositedEvent;
+import com.bank.app.notification.event.CashWithdrawnEvent;
 import com.bank.app.notification.repository.ProcessedEventRepository;
 import com.bank.app.notification.repository.ReceiptRepository;
 
@@ -51,6 +53,7 @@ class NotificationProcessorTest {
   private UUID transferId;
   private UUID senderId;
   private UUID recipientId;
+  private UUID operationId;
   private BigDecimal amount;
 
   @BeforeEach
@@ -58,6 +61,7 @@ class NotificationProcessorTest {
     transferId = UUID.randomUUID();
     senderId = UUID.randomUUID();
     recipientId = UUID.randomUUID();
+    operationId = UUID.randomUUID();
     amount = new BigDecimal("50.00");
   }
 
@@ -181,5 +185,123 @@ class NotificationProcessorTest {
     assertThat(receipt.getStatus()).isEqualTo(NotificationStatus.FAILED);
     assertThat(receipt.getAccountId()).isEqualTo(senderId);
     assertThat(receipt.getFailureReason()).contains("Bad address");
+  }
+
+  // ──────────────────────────────────────────────
+  // onCashDeposited
+  // ──────────────────────────────────────────────
+
+  @Test
+  void onCashDeposited_happyPath_sendsOneEmail() {
+    when(processedEventRepository.existsById(operationId + ":cash-deposited")).thenReturn(false);
+    when(accountClient.getEmail(senderId)).thenReturn("user@example.com");
+
+    notificationProcessor.onCashDeposited(new CashDepositedEvent(senderId, operationId, amount, null));
+
+    verify(processedEventRepository).save(argThat(pe -> pe.getKey().equals(operationId + ":cash-deposited")));
+
+    ArgumentCaptor<Receipt> captor = ArgumentCaptor.forClass(Receipt.class);
+    verify(receiptRepository).save(captor.capture());
+    var receipt = captor.getValue();
+    assertThat(receipt.getAccountId()).isEqualTo(senderId);
+    assertThat(receipt.getAmount()).isEqualByComparingTo("50.00");
+    assertThat(receipt.getStatus()).isEqualTo(NotificationStatus.SENT);
+  }
+
+  @Test
+  void onCashDeposited_emailNotFound_doesNothing() {
+    when(processedEventRepository.existsById(operationId + ":cash-deposited")).thenReturn(false);
+    when(accountClient.getEmail(senderId)).thenThrow(new IllegalArgumentException("Account not found"));
+
+    notificationProcessor.onCashDeposited(new CashDepositedEvent(senderId, operationId, amount, null));
+
+    verify(processedEventRepository, never()).save(any());
+    verify(mailSender, never()).send(any(SimpleMailMessage.class));
+    verify(receiptRepository, never()).save(any());
+  }
+
+  @Test
+  void onCashDeposited_mailException_marksReceiptFailed() {
+    when(processedEventRepository.existsById(operationId + ":cash-deposited")).thenReturn(false);
+    when(accountClient.getEmail(senderId)).thenReturn("user@example.com");
+    doThrow(new MailException("SMTP timeout") {}).when(mailSender).send(any(SimpleMailMessage.class));
+
+    notificationProcessor.onCashDeposited(new CashDepositedEvent(senderId, operationId, amount, null));
+
+    ArgumentCaptor<Receipt> captor = ArgumentCaptor.forClass(Receipt.class);
+    verify(receiptRepository).save(captor.capture());
+    var receipt = captor.getValue();
+    assertThat(receipt.getStatus()).isEqualTo(NotificationStatus.FAILED);
+    assertThat(receipt.getFailureReason()).contains("SMTP timeout");
+  }
+
+  @Test
+  void onCashDeposited_alreadyProcessed_isNoOp() {
+    when(processedEventRepository.existsById(operationId + ":cash-deposited")).thenReturn(true);
+
+    notificationProcessor.onCashDeposited(new CashDepositedEvent(senderId, operationId, amount, null));
+
+    verify(accountClient, never()).getEmail(any());
+    verify(mailSender, never()).send(any(SimpleMailMessage.class));
+    verify(receiptRepository, never()).save(any());
+  }
+
+  // ──────────────────────────────────────────────
+  // onCashWithdrawn
+  // ──────────────────────────────────────────────
+
+  @Test
+  void onCashWithdrawn_happyPath_sendsOneEmail() {
+    when(processedEventRepository.existsById(operationId + ":cash-withdrawn")).thenReturn(false);
+    when(accountClient.getEmail(senderId)).thenReturn("user@example.com");
+
+    notificationProcessor.onCashWithdrawn(new CashWithdrawnEvent(senderId, operationId, amount, null));
+
+    verify(processedEventRepository).save(argThat(pe -> pe.getKey().equals(operationId + ":cash-withdrawn")));
+
+    ArgumentCaptor<Receipt> captor = ArgumentCaptor.forClass(Receipt.class);
+    verify(receiptRepository).save(captor.capture());
+    var receipt = captor.getValue();
+    assertThat(receipt.getAccountId()).isEqualTo(senderId);
+    assertThat(receipt.getAmount()).isEqualByComparingTo("50.00");
+    assertThat(receipt.getStatus()).isEqualTo(NotificationStatus.SENT);
+  }
+
+  @Test
+  void onCashWithdrawn_emailNotFound_doesNothing() {
+    when(processedEventRepository.existsById(operationId + ":cash-withdrawn")).thenReturn(false);
+    when(accountClient.getEmail(senderId)).thenThrow(new IllegalArgumentException("Account not found"));
+
+    notificationProcessor.onCashWithdrawn(new CashWithdrawnEvent(senderId, operationId, amount, null));
+
+    verify(processedEventRepository, never()).save(any());
+    verify(mailSender, never()).send(any(SimpleMailMessage.class));
+    verify(receiptRepository, never()).save(any());
+  }
+
+  @Test
+  void onCashWithdrawn_mailException_marksReceiptFailed() {
+    when(processedEventRepository.existsById(operationId + ":cash-withdrawn")).thenReturn(false);
+    when(accountClient.getEmail(senderId)).thenReturn("user@example.com");
+    doThrow(new MailException("Connection refused") {}).when(mailSender).send(any(SimpleMailMessage.class));
+
+    notificationProcessor.onCashWithdrawn(new CashWithdrawnEvent(senderId, operationId, amount, null));
+
+    ArgumentCaptor<Receipt> captor = ArgumentCaptor.forClass(Receipt.class);
+    verify(receiptRepository).save(captor.capture());
+    var receipt = captor.getValue();
+    assertThat(receipt.getStatus()).isEqualTo(NotificationStatus.FAILED);
+    assertThat(receipt.getFailureReason()).contains("Connection refused");
+  }
+
+  @Test
+  void onCashWithdrawn_alreadyProcessed_isNoOp() {
+    when(processedEventRepository.existsById(operationId + ":cash-withdrawn")).thenReturn(true);
+
+    notificationProcessor.onCashWithdrawn(new CashWithdrawnEvent(senderId, operationId, amount, null));
+
+    verify(accountClient, never()).getEmail(any());
+    verify(mailSender, never()).send(any(SimpleMailMessage.class));
+    verify(receiptRepository, never()).save(any());
   }
 }
