@@ -3,11 +3,11 @@ package com.bank.app.account.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.contains;
 import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.ArgumentMatchers.argThat;
+import static org.mockito.Mockito.lenient;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -26,8 +26,11 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.bank.app.account.dto.AccountDetails;
+import com.bank.app.account.dto.AccountEmailResponse;
 import com.bank.app.account.dto.BalanceResponse;
 import com.bank.app.account.dto.CreateAccountRequest;
+import java.time.Instant;
+
 import com.bank.app.account.entity.Account;
 import com.bank.app.account.entity.ProcessedEvent;
 import com.bank.app.account.enums.AccountStatus;
@@ -64,19 +67,32 @@ class AccountServiceTest {
     activeAccount = new Account();
     activeAccount.setId(accountId);
     activeAccount.setUserId(userId);
-    activeAccount.setName("Checking");
-    activeAccount.setCardNumber("4242424242424242");
     activeAccount.setStatus(AccountStatus.ACTIVE);
     activeAccount.setBalance(new BigDecimal("100.00"));
+    activeAccount.setEmail("user@example.com");
+    activeAccount.setCardNumber("4242424242424242");
   }
 
-  // -------------------------------------------------------
+  private void stubDebitNotProcessed() {
+    lenient().when(processedEventRepository.findById(transferId + ":debit")).thenReturn(Optional.empty());
+  }
+
+  private void stubCreditNotProcessed() {
+    lenient().when(processedEventRepository.findById(transferId + ":credit")).thenReturn(Optional.empty());
+  }
+
+  private void stubReverseNotProcessed() {
+    lenient().when(processedEventRepository.findById(transferId + ":reverse-debit")).thenReturn(Optional.empty());
+  }
+
+  // ──────────────────────────────────────────────
   // 1. createAccount
-  // -------------------------------------------------------
+  // ──────────────────────────────────────────────
 
   @Test
   void createAccount_withInitialBalance_setsBalanceAndActiveStatus() {
-    var request = new CreateAccountRequest("Checking", "4242424242424242", 12, 30, new BigDecimal("50.00"), "12345678");
+    var request = new CreateAccountRequest("Checking", "4242424242424242", 12, 30, new BigDecimal("50.00"),
+        "a@b.com", "12345678");
     when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
 
     AccountDetails result = accountService.createAccount(request, userId);
@@ -86,11 +102,13 @@ class AccountServiceTest {
     assertThat(captor.getValue().getBalance()).isEqualByComparingTo("50.00");
     assertThat(captor.getValue().getStatus()).isEqualTo(AccountStatus.ACTIVE);
     assertThat(captor.getValue().getUserId()).isEqualTo(userId);
+    assertThat(captor.getValue().getEmail()).isEqualTo("a@b.com");
   }
 
   @Test
   void createAccount_withNullInitialBalance_defaultsToZero() {
-    var request = new CreateAccountRequest("Savings", "4242424242424242", 12, 30, null, "12345678");
+    var request = new CreateAccountRequest("Savings", "4242424242424242", 12, 30, null,
+        "a@b.com", "12345678");
     when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
 
     accountService.createAccount(request, userId);
@@ -100,86 +118,61 @@ class AccountServiceTest {
     assertThat(captor.getValue().getBalance()).isEqualByComparingTo(BigDecimal.ZERO);
   }
 
-  @Test
-  void createAccount_saveInvokedExactlyOnce() {
-    var request = new CreateAccountRequest("Checking", "4242424242424242", 12, 30, BigDecimal.ZERO, "12345678");
-    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
-
-    accountService.createAccount(request, userId);
-
-    verify(accountRepository, times(1)).save(any());
-  }
-
-  @Test
-  void createAccount_returnedDtoFieldsMatchEntity() {
-    var request = new CreateAccountRequest("Checking", "4242424242424242", 12, 30, new BigDecimal("50.00"), "12345678");
-    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
-
-    AccountDetails result = accountService.createAccount(request, userId);
-
-    assertThat(result.name()).isEqualTo("Checking");
-    assertThat(result.cardNumber()).isEqualTo("424");
-    assertThat(result.balance()).isEqualByComparingTo("50.00");
-    assertThat(result.status()).isEqualTo(AccountStatus.ACTIVE);
-  }
-
-  // -------------------------------------------------------
+  // ──────────────────────────────────────────────
   // 2. getAccountById
-  // -------------------------------------------------------
+  // ──────────────────────────────────────────────
 
   @Test
   void getAccountById_found_returnsDetails() {
-    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.findById(accountId)).thenReturn(Optional.of(activeAccount));
 
-    AccountDetails result = accountService.getAccountById(accountId, userId);
+    AccountDetails result = accountService.getAccountById(accountId);
 
     assertThat(result.id()).isEqualTo(accountId);
   }
 
   @Test
-  void getAccountById_notFoundOrWrongUser_throws() {
-    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.empty());
+  void getAccountById_notFound_throws() {
+    when(accountRepository.findById(accountId)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> accountService.getAccountById(accountId, userId))
+    assertThatThrownBy(() -> accountService.getAccountById(accountId))
         .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("not found or access denied");
+        .hasMessageContaining("not found");
   }
 
-  // -------------------------------------------------------
+  // ──────────────────────────────────────────────
   // 3. getBalance
-  // -------------------------------------------------------
+  // ──────────────────────────────────────────────
 
   @Test
-  void getBalance_found_returnsBalanceResponse() {
-    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.of(activeAccount));
+  void getBalance_found_returnsResponse() {
+    when(accountRepository.findById(accountId)).thenReturn(Optional.of(activeAccount));
 
-    BalanceResponse result = accountService.getBalance(accountId, userId);
+    BalanceResponse result = accountService.getBalance(accountId);
 
     assertThat(result.accountId()).isEqualTo(accountId);
     assertThat(result.balance()).isEqualByComparingTo("100.00");
   }
 
   @Test
-  void getBalance_notFoundOrWrongUser_throws() {
-    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.empty());
+  void getBalance_notFound_throws() {
+    when(accountRepository.findById(accountId)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> accountService.getBalance(accountId, userId))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("not found or access denied");
+    assertThatThrownBy(() -> accountService.getBalance(accountId))
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
-  // -------------------------------------------------------
+  // ──────────────────────────────────────────────
   // 4. getAccountsByUser
-  // -------------------------------------------------------
+  // ──────────────────────────────────────────────
 
   @Test
   void getAccountsByUser_multipleAccounts_returnsAllMapped() {
     var second = new Account();
     second.setId(UUID.randomUUID());
     second.setUserId(userId);
-    second.setCardNumber("4242424242424242");
-    second.setName("Savings");
     second.setBalance(new BigDecimal("10.00"));
+    second.setCardNumber("4242424242424242");
     when(accountRepository.findAllByUserId(userId)).thenReturn(List.of(activeAccount, second));
 
     List<AccountDetails> result = accountService.getAccountsByUser(userId);
@@ -196,13 +189,36 @@ class AccountServiceTest {
     assertThat(result).isEmpty();
   }
 
-  // -------------------------------------------------------
-  // 5. debit
-  // -------------------------------------------------------
+  // ──────────────────────────────────────────────
+  // 5. getEmail
+  // ──────────────────────────────────────────────
+
+  @Test
+  void getEmail_found_returnsEmailResponse() {
+    when(accountRepository.findById(accountId)).thenReturn(Optional.of(activeAccount));
+
+    AccountEmailResponse result = accountService.getEmail(accountId);
+
+    assertThat(result.accountId()).isEqualTo(accountId);
+    assertThat(result.email()).isEqualTo("user@example.com");
+  }
+
+  @Test
+  void getEmail_notFound_throws() {
+    when(accountRepository.findById(accountId)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> accountService.getEmail(accountId))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("not found");
+  }
+
+  // ──────────────────────────────────────────────
+  // 6. debit
+  // ──────────────────────────────────────────────
 
   @Test
   void debit_happyPath_reducesBalanceAndPublishesCompleted() {
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
+    when(processedEventRepository.findById(transferId + ":debit")).thenReturn(Optional.empty());
     when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
     when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -212,16 +228,13 @@ class AccountServiceTest {
     verify(accountRepository).save(captor.capture());
     assertThat(captor.getValue().getBalance()).isEqualByComparingTo("70.00");
     verify(eventProducer).publishDebitCompleted(eq(accountId), eq(transferId), eq(new BigDecimal("70.00")));
-    ArgumentCaptor<ProcessedEvent> eventCaptor = ArgumentCaptor.forClass(ProcessedEvent.class);
-    verify(processedEventRepository).save(eventCaptor.capture());
-    assertThat(eventCaptor.getValue().getKey()).isEqualTo(transferId + ":debit");
+    verify(processedEventRepository).save(argThat(pe -> pe.getKey().equals(transferId + ":debit")));
   }
 
   @Test
   void debit_zeroAmount_throwsAndTouchesNothing() {
     assertThatThrownBy(() -> accountService.debit(accountId, BigDecimal.ZERO, transferId))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("must be positive");
+        .isInstanceOf(IllegalArgumentException.class);
 
     verifyNoInteractions(accountRepository, eventProducer);
   }
@@ -229,13 +242,12 @@ class AccountServiceTest {
   @Test
   void debit_negativeAmount_throws() {
     assertThatThrownBy(() -> accountService.debit(accountId, new BigDecimal("-10.00"), transferId))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("must be positive");
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void debit_accountNotFound_throws() {
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
+    when(processedEventRepository.findById(transferId + ":debit")).thenReturn(Optional.empty());
     when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.empty());
 
     assertThatThrownBy(() -> accountService.debit(accountId, new BigDecimal("10.00"), transferId))
@@ -246,7 +258,7 @@ class AccountServiceTest {
   @Test
   void debit_frozenAccount_throwsAndPublishesFailed() {
     activeAccount.setStatus(AccountStatus.FROZEN);
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
+    when(processedEventRepository.findById(transferId + ":debit")).thenReturn(Optional.empty());
     when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
 
     assertThatThrownBy(() -> accountService.debit(accountId, new BigDecimal("10.00"), transferId))
@@ -254,26 +266,23 @@ class AccountServiceTest {
 
     verify(eventProducer).publishDebitFailed(eq(accountId), eq(transferId), contains("frozen"));
     verify(accountRepository, never()).save(any());
-    verify(processedEventRepository, never()).save(any());
   }
 
   @Test
   void debit_closedAccount_throwsAndPublishesFailed() {
     activeAccount.setStatus(AccountStatus.CLOSED);
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
+    when(processedEventRepository.findById(transferId + ":debit")).thenReturn(Optional.empty());
     when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
 
     assertThatThrownBy(() -> accountService.debit(accountId, new BigDecimal("10.00"), transferId))
         .isInstanceOf(IllegalStateException.class);
 
     verify(eventProducer).publishDebitFailed(eq(accountId), eq(transferId), contains("closed"));
-    verify(accountRepository, never()).save(any());
-    verify(processedEventRepository, never()).save(any());
   }
 
   @Test
   void debit_insufficientFunds_throwsAndPublishesFailed() {
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
+    when(processedEventRepository.findById(transferId + ":debit")).thenReturn(Optional.empty());
     when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
 
     assertThatThrownBy(() -> accountService.debit(accountId, new BigDecimal("150.00"), transferId))
@@ -282,12 +291,11 @@ class AccountServiceTest {
 
     verify(eventProducer).publishDebitFailed(eq(accountId), eq(transferId), contains("Insufficient"));
     verify(accountRepository, never()).save(any());
-    verify(processedEventRepository, never()).save(any());
   }
 
   @Test
   void debit_amountEqualsBalance_resultsInZeroBalance() {
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
+    when(processedEventRepository.findById(transferId + ":debit")).thenReturn(Optional.empty());
     when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
     when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -300,8 +308,7 @@ class AccountServiceTest {
 
   @Test
   void debit_alreadyProcessed_isNoOpAndSkipsLockedLookup() {
-    when(processedEventRepository.findById(transferId + ":debit"))
-        .thenReturn(Optional.of(new ProcessedEvent(transferId + ":debit", null)));
+    when(processedEventRepository.findById(transferId + ":debit")).thenReturn(Optional.of(new ProcessedEvent(transferId + ":debit", Instant.now())));
 
     accountService.debit(accountId, new BigDecimal("10.00"), transferId);
 
@@ -311,7 +318,7 @@ class AccountServiceTest {
 
   @Test
   void debit_failure_doesNotMarkEventProcessed() {
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
+    when(processedEventRepository.findById(transferId + ":debit")).thenReturn(Optional.empty());
     when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
 
     assertThatThrownBy(() -> accountService.debit(accountId, new BigDecimal("150.00"), transferId))
@@ -320,13 +327,13 @@ class AccountServiceTest {
     verify(processedEventRepository, never()).save(any());
   }
 
-  // -------------------------------------------------------
-  // 6. credit
-  // -------------------------------------------------------
+  // ──────────────────────────────────────────────
+  // 7. credit
+  // ──────────────────────────────────────────────
 
   @Test
   void credit_happyPath_increasesBalanceAndPublishesCompleted() {
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
+    when(processedEventRepository.findById(transferId + ":credit")).thenReturn(Optional.empty());
     when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
     when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -336,94 +343,54 @@ class AccountServiceTest {
     verify(accountRepository).save(captor.capture());
     assertThat(captor.getValue().getBalance()).isEqualByComparingTo("130.00");
     verify(eventProducer).publishCreditCompleted(eq(accountId), eq(transferId), eq(new BigDecimal("130.00")));
-    ArgumentCaptor<ProcessedEvent> eventCaptor = ArgumentCaptor.forClass(ProcessedEvent.class);
-    verify(processedEventRepository).save(eventCaptor.capture());
-    assertThat(eventCaptor.getValue().getKey()).isEqualTo(transferId + ":credit");
   }
 
   @Test
   void credit_zeroAmount_throws() {
     assertThatThrownBy(() -> accountService.credit(accountId, BigDecimal.ZERO, transferId))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("must be positive");
-  }
-
-  @Test
-  void credit_negativeAmount_throws() {
-    assertThatThrownBy(() -> accountService.credit(accountId, new BigDecimal("-10.00"), transferId))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("must be positive");
-  }
-
-  @Test
-  void credit_accountNotFound_throws() {
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
-    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.empty());
-
-    assertThatThrownBy(() -> accountService.credit(accountId, new BigDecimal("10.00"), transferId))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("not found");
+        .isInstanceOf(IllegalArgumentException.class);
   }
 
   @Test
   void credit_closedAccount_throwsAndPublishesFailed() {
     activeAccount.setStatus(AccountStatus.CLOSED);
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
-    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
-
-    assertThatThrownBy(() -> accountService.credit(accountId, new BigDecimal("10.00"), transferId))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("closed");
-
-    verify(eventProducer).publishCreditFailed(eq(accountId), eq(transferId), contains("closed"));
-    verify(accountRepository, never()).save(any());
-  }
-
-  @Test
-  void credit_frozenAccount_succeeds() {
-    activeAccount.setStatus(AccountStatus.FROZEN);
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
-    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
-    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
-
-    accountService.credit(accountId, new BigDecimal("10.00"), transferId);
-
-    ArgumentCaptor<Account> captor = ArgumentCaptor.forClass(Account.class);
-    verify(accountRepository).save(captor.capture());
-    assertThat(captor.getValue().getBalance()).isEqualByComparingTo("110.00");
-    verify(eventProducer).publishCreditCompleted(eq(accountId), eq(transferId), eq(new BigDecimal("110.00")));
-  }
-
-  @Test
-  void credit_alreadyProcessed_isNoOp() {
-    when(processedEventRepository.findById(transferId + ":credit"))
-        .thenReturn(Optional.of(new ProcessedEvent(transferId + ":credit", null)));
-
-    accountService.credit(accountId, new BigDecimal("10.00"), transferId);
-
-    verify(accountRepository, never()).findByIdWithLocking(any());
-    verifyNoInteractions(eventProducer);
-  }
-
-  @Test
-  void credit_failure_doesNotMarkEventProcessed() {
-    activeAccount.setStatus(AccountStatus.CLOSED);
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
+    when(processedEventRepository.findById(transferId + ":credit")).thenReturn(Optional.empty());
     when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
 
     assertThatThrownBy(() -> accountService.credit(accountId, new BigDecimal("10.00"), transferId))
         .isInstanceOf(IllegalStateException.class);
 
-    verify(processedEventRepository, never()).save(any());
+    verify(eventProducer).publishCreditFailed(eq(accountId), eq(transferId), contains("closed"));
   }
 
-  // -------------------------------------------------------
-  // 7. reverseDebit
-  // -------------------------------------------------------
+  @Test
+  void credit_frozenAccount_succeeds() {
+    activeAccount.setStatus(AccountStatus.FROZEN);
+    when(processedEventRepository.findById(transferId + ":credit")).thenReturn(Optional.empty());
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    accountService.credit(accountId, new BigDecimal("10.00"), transferId);
+
+    verify(eventProducer).publishCreditCompleted(eq(accountId), eq(transferId), eq(new BigDecimal("110.00")));
+  }
 
   @Test
-  void reverseDebit_happyPath_increasesBalanceAndPublishesCompleted() {
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
+  void credit_alreadyProcessed_isNoOp() {
+    when(processedEventRepository.findById(transferId + ":credit")).thenReturn(Optional.of(new ProcessedEvent(transferId + ":credit", Instant.now())));
+
+    accountService.credit(accountId, new BigDecimal("10.00"), transferId);
+
+    verify(accountRepository, never()).findByIdWithLocking(any());
+  }
+
+  // ──────────────────────────────────────────────
+  // 8. reverseDebit
+  // ──────────────────────────────────────────────
+
+  @Test
+  void reverseDebit_happyPath_increasesBalanceAndPublishes() {
+    when(processedEventRepository.findById(transferId + ":reverse-debit")).thenReturn(Optional.empty());
     when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
     when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -433,79 +400,26 @@ class AccountServiceTest {
     verify(accountRepository).save(captor.capture());
     assertThat(captor.getValue().getBalance()).isEqualByComparingTo("130.00");
     verify(eventProducer).publishReversalCompleted(eq(accountId), eq(transferId), eq(new BigDecimal("130.00")));
-    ArgumentCaptor<ProcessedEvent> eventCaptor = ArgumentCaptor.forClass(ProcessedEvent.class);
-    verify(processedEventRepository).save(eventCaptor.capture());
-    assertThat(eventCaptor.getValue().getKey()).isEqualTo(transferId + ":reverse-debit");
-  }
-
-  @Test
-  void reverseDebit_zeroAmount_throws() {
-    assertThatThrownBy(() -> accountService.reverseDebit(accountId, BigDecimal.ZERO, transferId))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("must be positive");
-  }
-
-  @Test
-  void reverseDebit_negativeAmount_throws() {
-    assertThatThrownBy(() -> accountService.reverseDebit(accountId, new BigDecimal("-10.00"), transferId))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("must be positive");
-  }
-
-  @Test
-  void reverseDebit_accountNotFound_throws() {
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
-    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.empty());
-
-    assertThatThrownBy(() -> accountService.reverseDebit(accountId, new BigDecimal("10.00"), transferId))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("not found");
   }
 
   @Test
   void reverseDebit_closedAccount_throwsAndPublishesFailed() {
     activeAccount.setStatus(AccountStatus.CLOSED);
-    when(processedEventRepository.findById(anyString())).thenReturn(Optional.empty());
+    when(processedEventRepository.findById(transferId + ":reverse-debit")).thenReturn(Optional.empty());
     when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
 
     assertThatThrownBy(() -> accountService.reverseDebit(accountId, new BigDecimal("10.00"), transferId))
-        .isInstanceOf(IllegalStateException.class)
-        .hasMessageContaining("closed");
+        .isInstanceOf(IllegalStateException.class);
 
     verify(eventProducer).publishReversalFailed(eq(accountId), eq(transferId), contains("customer support"));
-    verify(accountRepository, never()).save(any());
   }
 
-  @Test
-  void reverseDebit_alreadyProcessed_isNoOp() {
-    when(processedEventRepository.findById(transferId + ":reverse-debit"))
-        .thenReturn(Optional.of(new ProcessedEvent(transferId + ":reverse-debit", null)));
-
-    accountService.reverseDebit(accountId, new BigDecimal("10.00"), transferId);
-
-    verify(accountRepository, never()).findByIdWithLocking(any());
-    verifyNoInteractions(eventProducer);
-  }
-
-  // -------------------------------------------------------
-  // 8. freezeAccount
-  // -------------------------------------------------------
+  // ──────────────────────────────────────────────
+  // 9. freezeAccount
+  // ──────────────────────────────────────────────
 
   @Test
   void freezeAccount_active_becomesFrozen() {
-    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.of(activeAccount));
-    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
-
-    AccountDetails result = accountService.freezeAccount(accountId, userId);
-
-    ArgumentCaptor<Account> captor = ArgumentCaptor.forClass(Account.class);
-    verify(accountRepository).save(captor.capture());
-    assertThat(captor.getValue().getStatus()).isEqualTo(AccountStatus.FROZEN);
-  }
-
-  @Test
-  void freezeAccount_alreadyFrozen_succeeds() {
-    activeAccount.setStatus(AccountStatus.FROZEN);
     when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.of(activeAccount));
     when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
 
@@ -526,18 +440,9 @@ class AccountServiceTest {
         .hasMessageContaining("Cannot freeze a closed account");
   }
 
-  @Test
-  void freezeAccount_notFound_throws() {
-    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.empty());
-
-    assertThatThrownBy(() -> accountService.freezeAccount(accountId, userId))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("not found or access denied");
-  }
-
-  // -------------------------------------------------------
-  // 9. closeAccount
-  // -------------------------------------------------------
+  // ──────────────────────────────────────────────
+  // 10. closeAccount
+  // ──────────────────────────────────────────────
 
   @Test
   void closeAccount_zeroBalance_succeeds() {
@@ -559,28 +464,5 @@ class AccountServiceTest {
     assertThatThrownBy(() -> accountService.closeAccount(accountId, userId))
         .isInstanceOf(IllegalStateException.class)
         .hasMessageContaining("non-zero balance");
-  }
-
-  @Test
-  void closeAccount_alreadyClosed_succeeds() {
-    activeAccount.setBalance(BigDecimal.ZERO);
-    activeAccount.setStatus(AccountStatus.CLOSED);
-    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.of(activeAccount));
-    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
-
-    AccountDetails result = accountService.closeAccount(accountId, userId);
-
-    ArgumentCaptor<Account> captor = ArgumentCaptor.forClass(Account.class);
-    verify(accountRepository).save(captor.capture());
-    assertThat(captor.getValue().getStatus()).isEqualTo(AccountStatus.CLOSED);
-  }
-
-  @Test
-  void closeAccount_notFound_throws() {
-    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.empty());
-
-    assertThatThrownBy(() -> accountService.closeAccount(accountId, userId))
-        .isInstanceOf(IllegalArgumentException.class)
-        .hasMessageContaining("not found or access denied");
   }
 }

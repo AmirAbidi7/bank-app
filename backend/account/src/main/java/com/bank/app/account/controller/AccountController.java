@@ -1,0 +1,68 @@
+package com.bank.app.account.controller;
+
+import java.util.List;
+import java.util.UUID;
+
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.ExceptionHandler;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.ResponseStatus;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.bank.app.account.dto.AccountDetails;
+import com.bank.app.account.dto.AccountEmailResponse;
+import com.bank.app.account.dto.BalanceResponse;
+import com.bank.app.account.dto.CreateAccountRequest;
+import com.bank.app.account.service.AccountService;
+
+import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
+
+@RestController
+@RequestMapping("/accounts")
+@AllArgsConstructor
+public class AccountController {
+
+  private final AccountService accountService;
+
+  @PostMapping
+  public ResponseEntity<AccountDetails> createAccount(@Valid @RequestBody CreateAccountRequest request) {
+    var response = accountService.createAccount(request, UUID.randomUUID());
+    return ResponseEntity.status(HttpStatus.CREATED).body(response);
+  }
+
+  @GetMapping("/{id}")
+  public ResponseEntity<AccountDetails> getAccount(@PathVariable UUID id) {
+    var response = accountService.getAccountById(id);
+    return ResponseEntity.ok(response);
+  }
+
+  @GetMapping("/{id}/balance")
+  public ResponseEntity<BalanceResponse> getBalance(@PathVariable UUID id) {
+    var response = accountService.getBalance(id);
+    return ResponseEntity.ok(response);
+  }
+
+  @GetMapping("/{id}/email")
+  public ResponseEntity<AccountEmailResponse> getEmail(@PathVariable UUID id) {
+    var response = accountService.getEmail(id);
+    return ResponseEntity.ok(response);
+  }
+
+  @ExceptionHandler(IllegalArgumentException.class)
+  @ResponseStatus(HttpStatus.NOT_FOUND)
+  public ResponseEntity<String> handleNotFound(IllegalArgumentException e) {
+    return ResponseEntity.status(HttpStatus.NOT_FOUND).body(e.getMessage());
+  }
+
+  @ExceptionHandler(IllegalStateException.class)
+  @ResponseStatus(HttpStatus.BAD_REQUEST)
+  public ResponseEntity<String> handleBadRequest(IllegalStateException e) {
+    return ResponseEntity.badRequest().body(e.getMessage());
+  }
+}

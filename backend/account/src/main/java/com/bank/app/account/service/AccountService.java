@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bank.app.account.dto.AccountDetails;
+import com.bank.app.account.dto.AccountEmailResponse;
 import com.bank.app.account.dto.BalanceResponse;
 import com.bank.app.account.dto.CreateAccountRequest;
 import com.bank.app.account.entity.Account;
@@ -38,6 +39,7 @@ public class AccountService {
     account.setExpiryYear(request.expiryYear());
     account.setBalance(request.initialBalance() != null ? request.initialBalance() : BigDecimal.ZERO);
     account.setPhoneNumber(request.phoneNumber());
+    account.setEmail(request.email());
     account.setUserId(userId);
     account.setStatus(AccountStatus.ACTIVE);
 
@@ -46,17 +48,24 @@ public class AccountService {
   }
 
   @Transactional(readOnly = true)
-  public AccountDetails getAccountById(UUID id, UUID userId) {
-    var account = accountRepository.findByIdAndUserId(id, userId)
-        .orElseThrow(() -> new IllegalArgumentException("Account not found or access denied"));
+  public AccountDetails getAccountById(UUID id) {
+    var account = accountRepository.findById(id)
+        .orElseThrow(() -> new IllegalArgumentException("Account not found"));
     return AccountDetails.fromAccount(account);
   }
 
   @Transactional(readOnly = true)
-  public BalanceResponse getBalance(UUID id, UUID userId) {
-    var account = accountRepository.findByIdAndUserId(id, userId)
-        .orElseThrow(() -> new IllegalArgumentException("Account not found or access denied"));
+  public BalanceResponse getBalance(UUID id) {
+    var account = accountRepository.findById(id)
+        .orElseThrow(() -> new IllegalArgumentException("Account not found"));
     return new BalanceResponse(account.getId(), account.getBalance());
+  }
+
+  @Transactional(readOnly = true)
+  public AccountEmailResponse getEmail(UUID accountId) {
+    var account = accountRepository.findById(accountId)
+        .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+    return new AccountEmailResponse(account.getId(), account.getEmail());
   }
 
   @Transactional(readOnly = true)

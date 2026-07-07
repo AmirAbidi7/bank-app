@@ -33,7 +33,10 @@ public class KafkaConsumerConfig {
     config.put(ConsumerConfig.GROUP_ID_CONFIG, "account-service-group");
     config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
     config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, JacksonJsonDeserializer.class);
-    config.put("spring.json.trusted.packages", "com.bank.app.account.event");
+    config.put("spring.json.trusted.packages", "com.bank.app.account.event,com.bank.app.transaction.event");
+    config.put("spring.json.type.mapping",
+        "com.bank.app.transaction.event.DebitRequest:com.bank.app.account.event.DebitRequest,"
+        + "com.bank.app.transaction.event.CreditRequest:com.bank.app.account.event.CreditRequest");
     config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
     return new DefaultKafkaConsumerFactory<>(config);
   }

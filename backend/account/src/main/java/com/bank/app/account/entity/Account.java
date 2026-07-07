@@ -53,6 +53,8 @@ public class Account {
   @PositiveOrZero
   private BigDecimal balance;
 
+  private String email;
+
   @Pattern(regexp = "\\d{8}")
   private String phoneNumber;
 

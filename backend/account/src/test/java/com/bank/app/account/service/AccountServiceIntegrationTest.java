@@ -71,6 +71,7 @@ class AccountServiceIntegrationTest {
     account.setExpiryMonth(12);
     account.setExpiryYear(30);
     account.setPhoneNumber("12345678");
+    account.setEmail("user@example.com");
     account.setBalance(balance);
     account.setStatus(status);
     return accountRepository.save(account);
@@ -82,7 +83,7 @@ class AccountServiceIntegrationTest {
 
   @Test
   void createAccount_persistsToDatabase() {
-    var request = new CreateAccountRequest("Checking", "4242424242424242", 12, 30, new BigDecimal("50.00"), "12345678");
+    var request = new CreateAccountRequest("Checking", "4242424242424242", 12, 30, new BigDecimal("50.00"), "user@example.com", "12345678");
 
     AccountDetails result = accountService.createAccount(request, userId);
 
