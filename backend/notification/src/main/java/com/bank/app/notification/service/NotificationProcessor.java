@@ -1,0 +1,115 @@
+package com.bank.app.notification.service;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
+import org.springframework.kafka.annotation.KafkaListener;
+import org.springframework.mail.MailException;
+import org.springframework.mail.SimpleMailMessage;
+import org.springframework.mail.javamail.JavaMailSender;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import com.bank.app.notification.client.AccountClient;
+import com.bank.app.notification.entity.ProcessedEvent;
+import com.bank.app.notification.entity.Receipt;
+import com.bank.app.notification.enums.NotificationStatus;
+import com.bank.app.notification.event.TransferCompletedEvent;
+import com.bank.app.notification.event.TransferFailedEvent;
+import com.bank.app.notification.repository.ProcessedEventRepository;
+import com.bank.app.notification.repository.ReceiptRepository;
+
+import lombok.AllArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
+
+@Service
+@AllArgsConstructor
+@Slf4j
+public class NotificationProcessor {
+
+  private final AccountClient accountClient;
+  private final JavaMailSender mailSender;
+  private final ReceiptRepository receiptRepository;
+  private final ProcessedEventRepository processedEventRepository;
+
+  @KafkaListener(topics = "transfer-completed", groupId = "notification-service")
+  public void onTransferCompleted(TransferCompletedEvent event) {
+    processOutcome(event.transferId(), event.senderId(), event.recipientId(),
+        event.amount(), true, null);
+  }
+
+  @KafkaListener(topics = "transfer-failed", groupId = "notification-service")
+  public void onTransferFailed(TransferFailedEvent event) {
+    processOutcome(event.transferId(), event.senderId(), event.recipientId(),
+        event.amount(), false, event.reason());
+  }
+
+  @Transactional
+  public void processOutcome(UUID transferId, UUID senderId, UUID recipientId,
+      BigDecimal amount, boolean success, String failureReason) {
+    String suffix = success ? "notification-completed" : "notification-failed";
+    String key = transferId + ":" + suffix;
+
+    if (processedEventRepository.existsById(key)) {
+      return;
+    }
+
+    String senderEmail;
+    try {
+      senderEmail = accountClient.getEmail(senderId);
+    } catch (IllegalArgumentException e) {
+      log.warn("Failed to resolve sender email for transfer {}: {}", transferId, e.getMessage());
+      return;
+    }
+
+    notify(transferId, senderId, senderEmail, amount, success, failureReason, true);
+
+    if (success) {
+      String recipientEmail;
+      try {
+        recipientEmail = accountClient.getEmail(recipientId);
+      } catch (IllegalArgumentException e) {
+        log.warn("Failed to resolve recipient email for transfer {}: {}", transferId, e.getMessage());
+        return;
+      }
+      notify(transferId, recipientId, recipientEmail, amount, true, null, false);
+    }
+
+    processedEventRepository.save(new ProcessedEvent(key));
+  }
+
+  private void notify(UUID transferId, UUID accountId, String email, BigDecimal amount,
+      boolean success, String failureReason, boolean isSender) {
+    Receipt receipt = new Receipt();
+    receipt.setTransferId(transferId);
+    receipt.setAccountId(accountId);
+    receipt.setRecipientEmail(email);
+    receipt.setAmount(amount);
+
+    try {
+      var message = new SimpleMailMessage();
+      message.setTo(email);
+      message.setSubject(success ? "Transfer confirmation" : "Transfer failed");
+      message.setText(buildBody(amount, success, failureReason, isSender));
+      mailSender.send(message);
+      receipt.setStatus(NotificationStatus.SENT);
+    } catch (MailException e) {
+      log.warn("Failed to send email to {}: {}", email, e.getMessage());
+      receipt.setStatus(NotificationStatus.FAILED);
+      receipt.setFailureReason(e.getMessage());
+    }
+
+    receiptRepository.save(receipt);
+  }
+
+  private String buildBody(BigDecimal amount, boolean success, String failureReason, boolean isSender) {
+    if (success) {
+      if (isSender) {
+        return "You sent $" + amount.toPlainString() + ".";
+      }
+      return "You received $" + amount.toPlainString() + ".";
+    }
+    return "Your transfer of $" + amount.toPlainString() + " did not go through."
+        + (failureReason != null ? " Reason: " + failureReason : "");
+  }
+}
