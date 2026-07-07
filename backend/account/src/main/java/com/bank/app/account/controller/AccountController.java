@@ -3,6 +3,8 @@ package com.bank.app.account.controller;
 import java.util.List;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -17,7 +19,10 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bank.app.account.dto.AccountDetails;
 import com.bank.app.account.dto.AccountEmailResponse;
 import com.bank.app.account.dto.BalanceResponse;
+import com.bank.app.account.dto.CashOperationRequest;
+import com.bank.app.account.dto.CashOperationResponse;
 import com.bank.app.account.dto.CreateAccountRequest;
+import com.bank.app.account.repository.CashOperationRepository;
 import com.bank.app.account.service.AccountService;
 
 import jakarta.validation.Valid;
@@ -29,6 +34,7 @@ import lombok.AllArgsConstructor;
 public class AccountController {
 
   private final AccountService accountService;
+  private final CashOperationRepository cashOperationRepository;
 
   @PostMapping
   public ResponseEntity<AccountDetails> createAccount(@Valid @RequestBody CreateAccountRequest request) {
@@ -52,6 +58,27 @@ public class AccountController {
   public ResponseEntity<AccountEmailResponse> getEmail(@PathVariable UUID id) {
     var response = accountService.getEmail(id);
     return ResponseEntity.ok(response);
+  }
+
+  @PostMapping("/{id}/deposit")
+  public ResponseEntity<CashOperationResponse> deposit(@PathVariable UUID id,
+      @Valid @RequestBody CashOperationRequest request) {
+    var response = accountService.deposit(id, request);
+    return ResponseEntity.ok(response);
+  }
+
+  @PostMapping("/{id}/withdraw")
+  public ResponseEntity<CashOperationResponse> withdraw(@PathVariable UUID id,
+      @Valid @RequestBody CashOperationRequest request) {
+    var response = accountService.withdraw(id, request);
+    return ResponseEntity.ok(response);
+  }
+
+  @GetMapping("/{id}/cash-operations")
+  public ResponseEntity<Page<CashOperationResponse>> getCashOperations(@PathVariable UUID id, Pageable pageable) {
+    var page = cashOperationRepository.findByAccountId(id, pageable)
+        .map(CashOperationResponse::fromEntity);
+    return ResponseEntity.ok(page);
   }
 
   @ExceptionHandler(IllegalArgumentException.class)

@@ -12,12 +12,18 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bank.app.account.dto.AccountDetails;
 import com.bank.app.account.dto.AccountEmailResponse;
 import com.bank.app.account.dto.BalanceResponse;
+import com.bank.app.account.dto.CashOperationRequest;
+import com.bank.app.account.dto.CashOperationResponse;
 import com.bank.app.account.dto.CreateAccountRequest;
 import com.bank.app.account.entity.Account;
+import com.bank.app.account.entity.CashOperation;
 import com.bank.app.account.entity.ProcessedEvent;
 import com.bank.app.account.enums.AccountStatus;
+import com.bank.app.account.enums.CashOperationStatus;
+import com.bank.app.account.enums.CashOperationType;
 import com.bank.app.account.kafka.AccountEventProducer;
 import com.bank.app.account.repository.AccountRepository;
+import com.bank.app.account.repository.CashOperationRepository;
 import com.bank.app.account.repository.ProcessedEventRepository;
 
 import lombok.AllArgsConstructor;
@@ -29,6 +35,7 @@ public class AccountService {
   private final ProcessedEventRepository processedEventRepository;
   private final AccountRepository accountRepository;
   private final AccountEventProducer eventProducer;
+  private final CashOperationRepository cashOperationRepository;
 
   @Transactional
   public AccountDetails createAccount(CreateAccountRequest request, UUID userId) {
@@ -153,6 +160,70 @@ public class AccountService {
 
     processedEventRepository.save(new ProcessedEvent(String.format("%s:reverse-debit", transferId), Instant.now()));
     eventProducer.publishReversalCompleted(accountId, transferId, account.getBalance());
+  }
+
+  @Transactional
+  public CashOperationResponse deposit(UUID accountId, CashOperationRequest request) {
+    if (request.idempotencyKey() != null) {
+      var existing = cashOperationRepository.findByIdempotencyKey(request.idempotencyKey());
+      if (existing.isPresent()) {
+        return CashOperationResponse.fromEntity(existing.get());
+      }
+    }
+
+    var operationId = UUID.randomUUID();
+
+    var operation = new CashOperation();
+    operation.setAccountId(accountId);
+    operation.setType(CashOperationType.DEPOSIT);
+    operation.setAmount(request.amount());
+    operation.setIdempotencyKey(request.idempotencyKey());
+
+    try {
+      credit(accountId, request.amount(), operationId);
+      operation.setStatus(CashOperationStatus.COMPLETED);
+    } catch (IllegalStateException e) {
+      operation.setStatus(CashOperationStatus.FAILED);
+      operation.setFailureReason(e.getMessage());
+    }
+
+    var saved = cashOperationRepository.save(operation);
+    if (saved.getStatus() == CashOperationStatus.COMPLETED) {
+      eventProducer.publishCashDeposited(accountId, operationId, request.amount());
+    }
+    return CashOperationResponse.fromEntity(saved);
+  }
+
+  @Transactional
+  public CashOperationResponse withdraw(UUID accountId, CashOperationRequest request) {
+    if (request.idempotencyKey() != null) {
+      var existing = cashOperationRepository.findByIdempotencyKey(request.idempotencyKey());
+      if (existing.isPresent()) {
+        return CashOperationResponse.fromEntity(existing.get());
+      }
+    }
+
+    var operationId = UUID.randomUUID();
+
+    var operation = new CashOperation();
+    operation.setAccountId(accountId);
+    operation.setType(CashOperationType.WITHDRAWAL);
+    operation.setAmount(request.amount());
+    operation.setIdempotencyKey(request.idempotencyKey());
+
+    try {
+      debit(accountId, request.amount(), operationId);
+      operation.setStatus(CashOperationStatus.COMPLETED);
+    } catch (IllegalStateException e) {
+      operation.setStatus(CashOperationStatus.FAILED);
+      operation.setFailureReason(e.getMessage());
+    }
+
+    var saved = cashOperationRepository.save(operation);
+    if (saved.getStatus() == CashOperationStatus.COMPLETED) {
+      eventProducer.publishCashWithdrawn(accountId, operationId, request.amount());
+    }
+    return CashOperationResponse.fromEntity(saved);
   }
 
   @Transactional

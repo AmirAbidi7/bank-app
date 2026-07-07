@@ -14,6 +14,8 @@ import com.bank.app.notification.client.AccountClient;
 import com.bank.app.notification.entity.ProcessedEvent;
 import com.bank.app.notification.entity.Receipt;
 import com.bank.app.notification.enums.NotificationStatus;
+import com.bank.app.notification.event.CashDepositedEvent;
+import com.bank.app.notification.event.CashWithdrawnEvent;
 import com.bank.app.notification.event.TransferCompletedEvent;
 import com.bank.app.notification.event.TransferFailedEvent;
 import com.bank.app.notification.repository.ProcessedEventRepository;
@@ -42,6 +44,53 @@ public class NotificationProcessor {
   public void onTransferFailed(TransferFailedEvent event) {
     processOutcome(event.transferId(), event.senderId(), event.recipientId(),
         event.amount(), false, event.reason());
+  }
+
+  @KafkaListener(topics = "cash-deposited", groupId = "notification-service")
+  public void onCashDeposited(CashDepositedEvent event) {
+    processCashOperation(event.operationId(), event.accountId(), event.amount(), "deposited");
+  }
+
+  @KafkaListener(topics = "cash-withdrawn", groupId = "notification-service")
+  public void onCashWithdrawn(CashWithdrawnEvent event) {
+    processCashOperation(event.operationId(), event.accountId(), event.amount(), "withdrawn");
+  }
+
+  private void processCashOperation(UUID operationId, UUID accountId, BigDecimal amount, String verb) {
+    String key = operationId + ":cash-" + verb;
+
+    if (processedEventRepository.existsById(key)) {
+      return;
+    }
+
+    String email;
+    try {
+      email = accountClient.getEmail(accountId);
+    } catch (IllegalArgumentException e) {
+      log.warn("Failed to resolve email for cash {} {}: {}", verb, operationId, e.getMessage());
+      return;
+    }
+
+    Receipt receipt = new Receipt();
+    receipt.setAccountId(accountId);
+    receipt.setRecipientEmail(email);
+    receipt.setAmount(amount);
+
+    try {
+      var message = new SimpleMailMessage();
+      message.setTo(email);
+      message.setSubject("Cash " + verb);
+      message.setText("$" + amount.toPlainString() + " " + verb + ".");
+      mailSender.send(message);
+      receipt.setStatus(NotificationStatus.SENT);
+    } catch (MailException e) {
+      log.warn("Failed to send email to {}: {}", email, e.getMessage());
+      receipt.setStatus(NotificationStatus.FAILED);
+      receipt.setFailureReason(e.getMessage());
+    }
+
+    receiptRepository.save(receipt);
+    processedEventRepository.save(new ProcessedEvent(key));
   }
 
   @Transactional
