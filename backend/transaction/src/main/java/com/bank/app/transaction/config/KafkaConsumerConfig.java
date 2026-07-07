@@ -34,6 +34,11 @@ public class KafkaConsumerConfig {
     config.put(ConsumerConfig.KEY_DESERIALIZER_CLASS_CONFIG, StringDeserializer.class);
     config.put(ConsumerConfig.VALUE_DESERIALIZER_CLASS_CONFIG, JacksonJsonDeserializer.class);
     config.put("spring.json.trusted.packages", "com.bank.app.transaction.event,com.bank.app.account.event");
+    config.put("spring.json.type.mapping",
+        "com.bank.app.account.event.DebitCompletedEvent:com.bank.app.transaction.event.DebitCompletedEvent,"
+        + "com.bank.app.account.event.DebitFailedEvent:com.bank.app.transaction.event.DebitFailedEvent,"
+        + "com.bank.app.account.event.CreditCompletedEvent:com.bank.app.transaction.event.CreditCompletedEvent,"
+        + "com.bank.app.account.event.CreditFailedEvent:com.bank.app.transaction.event.CreditFailedEvent");
     config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
     return new DefaultKafkaConsumerFactory<>(config);
   }
