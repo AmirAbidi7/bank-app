@@ -1,0 +1,10 @@
+**/target/
+**/*.jar
+**/.git/
+.gitignore
+.gitattributes
+HELP.md
+*.md
+postgres-init/
+**/node_modules/
+**/.DS_Store

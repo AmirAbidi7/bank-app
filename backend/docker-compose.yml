@@ -39,30 +39,10 @@ services:
       retries: 10
       start_period: 30s
 
-  account-service:
-    build:
-      context: ./account
-      dockerfile: Dockerfile
-    container_name: account-service
-    ports:
-      - "8081:8081"
-    environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: bank_account
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-
   gateway-service:
     build:
-      context: ./gateway
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./gateway/Dockerfile
     container_name: gateway-service
     ports:
       - "8080:8080"
@@ -73,6 +53,57 @@ services:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
+      JWT_PRIVATE_KEY_PATH: /etc/keys/private.pem
+    volumes:
+      - jwt-keys:/etc/keys
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  account-service:
+    build:
+      context: .
+      dockerfile: ./account/Dockerfile
+    container_name: account-service
+    ports:
+      - "8081:8081"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: bank_account
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
+      SERVICE_API_KEY: "${ACCOUNT_API_KEY:-dev-account-api-key}"
+    volumes:
+      - jwt-keys:/etc/keys:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      kafka:
+        condition: service_healthy
+
+  transaction-service:
+    build:
+      context: .
+      dockerfile: ./transaction/Dockerfile
+    container_name: transaction-service
+    ports:
+      - "8082:8082"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: bank_transaction
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
+    volumes:
+      - jwt-keys:/etc/keys:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -88,8 +119,8 @@ services:
 
   notification-service:
     build:
-      context: ./notification
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: ./notification/Dockerfile
     container_name: notification-service
     ports:
       - "8083:8083"
@@ -102,6 +133,10 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       MAIL_HOST: mailhog
       MAIL_PORT: 1025
+      JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
+      ACCOUNT_SERVICE_API_KEY: "${ACCOUNT_API_KEY:-dev-account-api-key}"
+    volumes:
+      - jwt-keys:/etc/keys:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -110,25 +145,6 @@ services:
       mailhog:
         condition: service_started
 
-  transaction-service:
-    build:
-      context: ./transaction
-      dockerfile: Dockerfile
-    container_name: transaction-service
-    ports:
-      - "8082:8082"
-    environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: bank_transaction
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-    depends_on:
-      postgres:
-        condition: service_healthy
-      kafka:
-        condition: service_healthy
-
 volumes:
   postgres_data:
+  jwt-keys:
