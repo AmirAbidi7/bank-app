@@ -25,6 +25,7 @@ import com.bank.app.account.kafka.AccountEventProducer;
 import com.bank.app.account.repository.AccountRepository;
 import com.bank.app.account.repository.CashOperationRepository;
 import com.bank.app.account.repository.ProcessedEventRepository;
+import com.bank.app.auth.JwtAuthFilter.JwtPrincipal;
 
 import lombok.AllArgsConstructor;
 
@@ -55,15 +56,16 @@ public class AccountService {
   }
 
   @Transactional(readOnly = true)
-  public AccountDetails getAccountById(UUID id) {
-    var account = accountRepository.findById(id)
+  public AccountDetails getAccountById(UUID id, UUID userId) {
+    var account = accountRepository.findByIdAndUserId(id, userId)
         .orElseThrow(() -> new IllegalArgumentException("Account not found"));
     return AccountDetails.fromAccount(account);
   }
 
   @Transactional(readOnly = true)
-  public BalanceResponse getBalance(UUID id) {
-    var account = accountRepository.findById(id)
+  public BalanceResponse getBalance(UUID id, UUID userId) {
+
+    var account = accountRepository.findByIdAndUserId(id, userId)
         .orElseThrow(() -> new IllegalArgumentException("Account not found"));
     return new BalanceResponse(account.getId(), account.getBalance());
   }
@@ -139,7 +141,8 @@ public class AccountService {
 
   @Transactional
   public void reverseDebit(UUID accountId, BigDecimal amount, UUID transferId) {
-    Optional<ProcessedEvent> processedEvent = processedEventRepository.findById(String.format("%s:reverse-debit", transferId));
+    Optional<ProcessedEvent> processedEvent = processedEventRepository
+        .findById(String.format("%s:reverse-debit", transferId));
     if (!processedEvent.isEmpty()) {
       return;
     }

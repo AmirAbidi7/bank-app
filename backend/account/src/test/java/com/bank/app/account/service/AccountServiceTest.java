@@ -132,18 +132,18 @@ class AccountServiceTest {
 
   @Test
   void getAccountById_found_returnsDetails() {
-    when(accountRepository.findById(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.of(activeAccount));
 
-    AccountDetails result = accountService.getAccountById(accountId);
+    AccountDetails result = accountService.getAccountById(accountId, userId);
 
     assertThat(result.id()).isEqualTo(accountId);
   }
 
   @Test
   void getAccountById_notFound_throws() {
-    when(accountRepository.findById(accountId)).thenReturn(Optional.empty());
+    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> accountService.getAccountById(accountId))
+    assertThatThrownBy(() -> accountService.getAccountById(accountId, userId))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("not found");
   }
@@ -154,9 +154,9 @@ class AccountServiceTest {
 
   @Test
   void getBalance_found_returnsResponse() {
-    when(accountRepository.findById(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.of(activeAccount));
 
-    BalanceResponse result = accountService.getBalance(accountId);
+    BalanceResponse result = accountService.getBalance(accountId, userId);
 
     assertThat(result.accountId()).isEqualTo(accountId);
     assertThat(result.balance()).isEqualByComparingTo("100.00");
@@ -164,9 +164,9 @@ class AccountServiceTest {
 
   @Test
   void getBalance_notFound_throws() {
-    when(accountRepository.findById(accountId)).thenReturn(Optional.empty());
+    when(accountRepository.findByIdAndUserId(accountId, userId)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> accountService.getBalance(accountId))
+    assertThatThrownBy(() -> accountService.getBalance(accountId, userId))
         .isInstanceOf(IllegalArgumentException.class);
   }
 

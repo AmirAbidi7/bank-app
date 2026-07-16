@@ -7,6 +7,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -24,6 +25,7 @@ import com.bank.app.account.dto.CashOperationResponse;
 import com.bank.app.account.dto.CreateAccountRequest;
 import com.bank.app.account.repository.CashOperationRepository;
 import com.bank.app.account.service.AccountService;
+import com.bank.app.auth.JwtAuthFilter.JwtPrincipal;
 
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
@@ -43,14 +45,16 @@ public class AccountController {
   }
 
   @GetMapping("/{id}")
-  public ResponseEntity<AccountDetails> getAccount(@PathVariable UUID id) {
-    var response = accountService.getAccountById(id);
+  public ResponseEntity<AccountDetails> getAccount(@PathVariable UUID id,
+      @AuthenticationPrincipal JwtPrincipal principal) {
+    var response = accountService.getAccountById(id, principal.userId());
     return ResponseEntity.ok(response);
   }
 
   @GetMapping("/{id}/balance")
-  public ResponseEntity<BalanceResponse> getBalance(@PathVariable UUID id) {
-    var response = accountService.getBalance(id);
+  public ResponseEntity<BalanceResponse> getBalance(@PathVariable UUID id,
+      @AuthenticationPrincipal JwtPrincipal principal) {
+    var response = accountService.getBalance(id, principal.userId());
     return ResponseEntity.ok(response);
   }
 
