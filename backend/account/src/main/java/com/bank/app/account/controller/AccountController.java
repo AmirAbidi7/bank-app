@@ -37,8 +37,9 @@ public class AccountController {
   private final CashOperationRepository cashOperationRepository;
 
   @PostMapping
-  public ResponseEntity<AccountDetails> createAccount(@Valid @RequestBody CreateAccountRequest request) {
-    var response = accountService.createAccount(request, UUID.randomUUID());
+  public ResponseEntity<AccountDetails> createAccount(@Valid @RequestBody CreateAccountRequest request,
+      @AuthenticationPrincipal JwtPrincipal principal) {
+    var response = accountService.createAccount(request, principal.userId());
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
   }
 

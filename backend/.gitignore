@@ -1,4 +1,7 @@
 *.md
 *.json
 *.jar
+**/target/
 config/keys/
+**/app.jar
+*.class
