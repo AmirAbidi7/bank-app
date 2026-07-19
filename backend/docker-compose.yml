@@ -39,6 +39,27 @@ services:
       retries: 10
       start_period: 30s
 
+  auth-service:
+    build:
+      context: .
+      dockerfile: ./auth/Dockerfile
+    container_name: auth-service
+    ports:
+      - "8084:8084"
+    environment:
+      POSTGRES_HOST: postgres
+      POSTGRES_PORT: 5432
+      POSTGRES_DB: bank_auth
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      JWT_PRIVATE_KEY_PATH: /etc/keys/private.pem
+      JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
+    volumes:
+      - ./config/keys:/etc/keys:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+
   gateway-service:
     build:
       context: .
@@ -47,19 +68,12 @@ services:
     ports:
       - "8080:8080"
     environment:
-      POSTGRES_HOST: postgres
-      POSTGRES_PORT: 5432
-      POSTGRES_DB: bank_gateway
-      POSTGRES_USER: postgres
-      POSTGRES_PASSWORD: postgres
-      KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
-      JWT_PRIVATE_KEY_PATH: /etc/keys/private.pem
     volumes:
-      - jwt-keys:/etc/keys
+      - ./config/keys:/etc/keys:ro
     depends_on:
-      postgres:
-        condition: service_healthy
+      auth-service:
+        condition: service_started
       kafka:
         condition: service_healthy
 
@@ -80,7 +94,7 @@ services:
       JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
       SERVICE_API_KEY: "${ACCOUNT_API_KEY:-dev-account-api-key}"
     volumes:
-      - jwt-keys:/etc/keys:ro
+      - ./config/keys:/etc/keys:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -103,7 +117,7 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
     volumes:
-      - jwt-keys:/etc/keys:ro
+      - ./config/keys:/etc/keys:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -136,7 +150,7 @@ services:
       JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
       ACCOUNT_SERVICE_API_KEY: "${ACCOUNT_API_KEY:-dev-account-api-key}"
     volumes:
-      - jwt-keys:/etc/keys:ro
+      - ./config/keys:/etc/keys:ro
     depends_on:
       postgres:
         condition: service_healthy
@@ -147,4 +161,3 @@ services:
 
 volumes:
   postgres_data:
-  jwt-keys:

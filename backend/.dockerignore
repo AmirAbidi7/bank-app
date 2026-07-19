@@ -1,5 +1,6 @@
 **/target/
 **/*.jar
+!**/app.jar
 **/.git/
 .gitignore
 .gitattributes
