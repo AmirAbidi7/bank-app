@@ -85,7 +85,6 @@ public class AuthController {
   }
 
   @ExceptionHandler(IllegalArgumentException.class)
-  @ResponseStatus(HttpStatus.BAD_REQUEST)
   public ResponseEntity<String> handleBadRequest(IllegalArgumentException e) {
     return ResponseEntity.badRequest().body(e.getMessage());
   }
