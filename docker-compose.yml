@@ -7,6 +7,8 @@ services:
     ports:
       - "8000:8000"
     volumes:
+        # Requires frontend to be built first: cd frontend && bun run build
+        # The standalone frontend/Dockerfile provides a containerized build alternative
       - ./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro
       - ./frontend/dist:/usr/share/nginx/html:ro
     depends_on:
