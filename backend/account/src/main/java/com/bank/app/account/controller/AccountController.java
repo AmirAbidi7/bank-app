@@ -27,6 +27,7 @@ import com.bank.app.account.repository.CashOperationRepository;
 import com.bank.app.account.service.AccountService;
 import com.bank.app.auth.JwtAuthFilter.JwtPrincipal;
 
+import io.micrometer.core.ipc.http.HttpSender.Response;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 
@@ -43,6 +44,12 @@ public class AccountController {
       @AuthenticationPrincipal JwtPrincipal principal) {
     var response = accountService.createAccount(request, principal.userId());
     return ResponseEntity.status(HttpStatus.CREATED).body(response);
+  }
+
+  @GetMapping
+  public ResponseEntity<List<AccountDetails>> getAccounts(@AuthenticationPrincipal JwtPrincipal principal) {
+    var response = accountService.getAccountsByUser(principal.userId());
+    return ResponseEntity.ok(response);
   }
 
   @GetMapping("/{id}")
