@@ -1,1 +1,108 @@
-<p>Notifications page works!</p>
+<div class="p-6">
+  <app-page-header title="Notifications" />
+
+  <div class="flex gap-4 mb-4">
+    <select
+      class="rounded-lg border border-zinc-300 px-4 py-2 text-sm text-zinc-700 outline-none focus:border-zinc-900"
+      (change)="filterByAccount(($event.target as HTMLSelectElement).value)"
+    >
+      <option value="">All Accounts</option>
+      @for (acc of accounts(); track acc.id) {
+        <option [value]="acc.id">{{ acc.name }}</option>
+      }
+    </select>
+
+    <select
+      class="rounded-lg border border-zinc-300 px-4 py-2 text-sm text-zinc-700 outline-none focus:border-zinc-900"
+      (change)="filterByStatus(($event.target as HTMLSelectElement).value)"
+    >
+      <option value="">All Status</option>
+      <option value="SENT">Sent</option>
+      <option value="FAILED">Failed</option>
+    </select>
+  </div>
+
+  @if (loading()) {
+    <div class="flex items-center justify-center py-20 text-zinc-400">Loading...</div>
+  } @else if (errorMessage(); as msg) {
+    <div class="rounded-lg bg-red-50 border border-red-200 p-4 text-red-700">{{ msg }}</div>
+  } @else {
+    <div class="bg-white shadow-sm border border-zinc-200 rounded-lg overflow-hidden">
+      <table class="w-full text-left">
+        <thead class="bg-blue-950 text-white">
+          <tr>
+            <th class="px-4 py-3 text-sm font-semibold">Date</th>
+            <th class="px-4 py-3 text-sm font-semibold">Recipient</th>
+            <th class="px-4 py-3 text-sm font-semibold">Amount</th>
+            <th class="px-4 py-3 text-sm font-semibold">Status</th>
+            <th class="px-4 py-3 text-sm font-semibold"></th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-100">
+          @for (r of receipts(); track r.id) {
+            <tr class="hover:bg-zinc-50 cursor-pointer" (click)="openDetail(r)">
+              <td class="px-4 py-3 text-sm text-zinc-600">{{ r.createdAt | date:'medium' }}</td>
+              <td class="px-4 py-3 text-sm text-zinc-900">{{ r.recipientEmail }}</td>
+              <td class="px-4 py-3 text-sm text-zinc-900">{{ r.amount }} TND</td>
+              <td class="px-4 py-3">
+                <app-status-badge [value]="r.status" [status]="r.status" />
+              </td>
+              <td class="px-4 py-3 text-zinc-400 text-sm">View</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="px-4 py-12 text-center text-zinc-400">
+                No notifications yet.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (receiptTotalPages() > 1) {
+      <div class="flex items-center justify-center gap-4 mt-4">
+        <button
+          class="cursor-pointer rounded border border-zinc-300 px-3 py-1 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-30"
+          (click)="prevPage()" [disabled]="receiptPage() === 0">Previous</button>
+        <span class="text-sm text-zinc-500">Page {{ receiptPage() + 1 }} of {{ receiptTotalPages() }}</span>
+        <button
+          class="cursor-pointer rounded border border-zinc-300 px-3 py-1 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-30"
+          (click)="nextPage()" [disabled]="receiptPage() >= receiptTotalPages() - 1">Next</button>
+      </div>
+    }
+  }
+</div>
+
+<app-modal
+  [open]="showDetailModal()"
+  title="Notification Details"
+  (close)="closeDetail()"
+>
+  @if (selectedReceipt(); as r) {
+    <div class="flex flex-col gap-3">
+      <div class="flex justify-between">
+        <span class="text-sm text-zinc-500">Status</span>
+        <app-status-badge [value]="r.status" [status]="r.status" />
+      </div>
+      <div class="flex justify-between">
+        <span class="text-sm text-zinc-500">Recipient</span>
+        <span class="text-sm text-zinc-900">{{ r.recipientEmail }}</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-sm text-zinc-500">Amount</span>
+        <span class="text-sm text-zinc-900">{{ r.amount }} TND</span>
+      </div>
+      <div class="flex justify-between">
+        <span class="text-sm text-zinc-500">Date</span>
+        <span class="text-sm text-zinc-900">{{ r.createdAt | date:'medium' }}</span>
+      </div>
+      @if (r.failureReason) {
+        <div class="flex justify-between">
+          <span class="text-sm text-zinc-500">Failure Reason</span>
+          <span class="text-sm text-red-600">{{ r.failureReason }}</span>
+        </div>
+      }
+    </div>
+  }
+</app-modal>
