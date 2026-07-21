@@ -1,0 +1,78 @@
+<div class="p-6">
+  @if (loading()) {
+    <div class="flex items-center justify-center py-20 text-zinc-400">Loading...</div>
+  } @else if (notFound()) {
+    <div class="text-center py-20">
+      <p class="text-zinc-500 text-lg">Account not found.</p>
+      <a routerLink="/accounts" class="text-blue-950 underline mt-2 inline-block">Back to Accounts</a>
+    </div>
+  } @else if (errorMessage(); as msg) {
+    <div class="rounded-lg bg-red-50 border border-red-200 p-4 text-red-700">{{ msg }}</div>
+  } @else if (account(); as acc) {
+    <a routerLink="/accounts" class="inline-flex items-center gap-1 text-sm text-zinc-500 hover:text-zinc-700 mb-4">
+      <mat-icon class="text-base">arrow_back</mat-icon> Accounts
+    </a>
+
+    <div class="flex items-center justify-between mb-6">
+      <h1 class="text-2xl font-bold text-blue-950">{{ acc.name }}</h1>
+      <app-status-badge [value]="acc.status" [status]="acc.status" />
+    </div>
+
+    <div class="bg-white shadow-sm border border-zinc-200 rounded-lg p-6 mb-6">
+      <p class="text-sm text-zinc-500 mb-1">Current Balance</p>
+      <p class="text-4xl font-bold text-blue-950">{{ acc.balance }} <span class="text-lg font-medium">TND</span></p>
+      <p class="text-sm text-zinc-400 mt-2">Card ending in {{ acc.cardNumber }}</p>
+    </div>
+
+    <div class="bg-white shadow-sm border border-zinc-200 rounded-lg overflow-hidden">
+      <div class="px-4 py-3 border-b border-zinc-200">
+        <h2 class="text-base font-semibold text-zinc-900">Cash Operations History</h2>
+      </div>
+      <table class="w-full text-left">
+        <thead class="bg-blue-950 text-white">
+          <tr>
+            <th class="px-4 py-3 text-sm font-semibold">Date</th>
+            <th class="px-4 py-3 text-sm font-semibold">Type</th>
+            <th class="px-4 py-3 text-sm font-semibold">Amount</th>
+            <th class="px-4 py-3 text-sm font-semibold">Status</th>
+            <th class="px-4 py-3 text-sm font-semibold">Reason</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-100">
+          @for (op of cashOps(); track op.id) {
+            <tr class="hover:bg-zinc-50">
+              <td class="px-4 py-3 text-sm text-zinc-600">{{ op.createdAt | date:'medium' }}</td>
+              <td class="px-4 py-3">
+                <span class="inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium"
+                  [class]="cashOpTypeClass(op.type)">{{ op.type }}</span>
+              </td>
+              <td class="px-4 py-3 text-sm text-zinc-900">{{ op.amount }} TND</td>
+              <td class="px-4 py-3">
+                <app-status-badge [value]="op.status" [status]="op.status" />
+              </td>
+              <td class="px-4 py-3 text-sm text-zinc-500">{{ op.failureReason || '-' }}</td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="5" class="px-4 py-12 text-center text-zinc-400">
+                No cash operations recorded yet.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    @if (cashOpsTotalPages() > 1) {
+      <div class="flex items-center justify-center gap-4 mt-4">
+        <button
+          class="cursor-pointer rounded border border-zinc-300 px-3 py-1 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-30"
+          (click)="prevPage()" [disabled]="cashOpsPage() === 0">Previous</button>
+        <span class="text-sm text-zinc-500">Page {{ cashOpsPage() + 1 }} of {{ cashOpsTotalPages() }}</span>
+        <button
+          class="cursor-pointer rounded border border-zinc-300 px-3 py-1 text-sm text-zinc-700 hover:bg-zinc-50 disabled:opacity-30"
+          (click)="nextPage()" [disabled]="cashOpsPage() >= cashOpsTotalPages() - 1">Next</button>
+      </div>
+    }
+  }
+</div>

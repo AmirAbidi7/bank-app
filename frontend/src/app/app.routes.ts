@@ -11,27 +11,48 @@ export const routes: Routes = [
       import('./features/auth/register-page/register-page').then((c) => c.RegisterPage),
   },
   {
-    path: 'accounts',
-    loadComponent: () =>
-      import('./features/accounts/accounts-page/accounts-page').then((c) => c.AccountsPage),
-  },
-  {
-    path: 'transactions',
-    loadComponent: () =>
-      import('./features/transactions/transactions-page/transactions-page').then(
-        (c) => c.TransactionsPage,
-      ),
-  },
-  {
-    path: 'notifications',
-    loadComponent: () =>
-      import('./features/notifications/notifications-page/notifications-page').then(
-        (c) => c.NotificationsPage,
-      ),
-  },
-  {
     path: '',
-    redirectTo: '/accounts',
-    pathMatch: 'full',
+    loadComponent: () =>
+      import('./core/layout/authenticated-layout/authenticated-layout').then(
+        (c) => c.AuthenticatedLayout,
+      ),
+    children: [
+      {
+        path: 'accounts',
+        children: [
+          {
+            path: '',
+            loadComponent: () =>
+              import('./features/accounts/accounts-page/accounts-page').then((c) => c.AccountsPage),
+          },
+          {
+            path: ':id',
+            loadComponent: () =>
+              import('./features/accounts/account-detail-page/account-detail-page').then(
+                (c) => c.AccountDetailPage,
+              ),
+          },
+        ],
+      },
+      {
+        path: 'transactions',
+        loadComponent: () =>
+          import('./features/transactions/transactions-page/transactions-page').then(
+            (c) => c.TransactionsPage,
+          ),
+      },
+      {
+        path: 'notifications',
+        loadComponent: () =>
+          import('./features/notifications/notifications-page/notifications-page').then(
+            (c) => c.NotificationsPage,
+          ),
+      },
+      {
+        path: '',
+        redirectTo: '/accounts',
+        pathMatch: 'full',
+      },
+    ],
   },
 ];
