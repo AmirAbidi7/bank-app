@@ -1,0 +1,91 @@
+<div class="flex min-h-dvh item">
+  <div class="flex w-full items-center justify-center px-4 md:w-1/2">
+    <div class="w-full max-w-sm">
+      <h1 class="mb-2 text-3xl font-bold text-zinc-900">Create an account</h1>
+      <p class="mb-8 text-zinc-500">Fill in your details to get started.</p>
+
+      <form class="flex flex-col gap-5" (submit)="onSubmit($event)">
+        <div class="flex gap-4">
+          <div class="flex flex-1 flex-col gap-1.5">
+            <label for="register-first-name" class="text-sm font-medium text-zinc-700"
+              >First name</label
+            >
+            <input
+              id="register-first-name"
+              type="text"
+              placeholder="Jane"
+              class="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
+              [formField]="registerForm.firstName"
+            />
+          </div>
+
+          <div class="flex flex-1 flex-col gap-1.5">
+            <label for="register-last-name" class="text-sm font-medium text-zinc-700"
+              >Last name</label
+            >
+            <input
+              id="register-last-name"
+              type="text"
+              placeholder="Doe"
+              class="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
+              [formField]="registerForm.lastName"
+            />
+          </div>
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="register-email" class="text-sm font-medium text-zinc-700">Email</label>
+          <input
+            id="register-email"
+            type="email"
+            placeholder="you@example.com"
+            class="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
+            [formField]="registerForm.email"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="register-password" class="text-sm font-medium text-zinc-700">Password</label>
+          <input
+            id="register-password"
+            type="password"
+            placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
+            class="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
+            [formField]="registerForm.password"
+          />
+        </div>
+
+        <div class="flex flex-col gap-1.5">
+          <label for="register-confirm-password" class="text-sm font-medium text-zinc-700"
+            >Confirm password</label
+          >
+          <input
+            id="register-confirm-password"
+            type="password"
+            placeholder="&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;&bull;"
+            class="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
+            [formField]="registerForm.passwordConfirm"
+          />
+        </div>
+
+        <button
+          type="submit"
+          class="mt-2 cursor-pointer rounded-lg bg-zinc-900 px-4 py-2.5 text-sm font-semibold text-white transition-colors hover:bg-zinc-800"
+        >
+          Create account
+        </button>
+      </form>
+
+      <p class="mt-6 text-center text-sm text-zinc-500">
+        Already have an account?
+        <a routerLink="/login" class="font-medium text-zinc-900 underline underline-offset-2"
+          >Log in</a
+        >
+      </p>
+    </div>
+  </div>
+
+  <div class="hidden md:block md:w-1/2">
+    <img src="/register-photo.jpg" alt="photo of a bank" class="blur-xs" />
+  </div>
+</div>
