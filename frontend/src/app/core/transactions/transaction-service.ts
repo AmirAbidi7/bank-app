@@ -15,9 +15,9 @@ export class TransactionService {
     return this.#http.get<TransferResponse>(`/api/transfers/${id}`);
   }
 
-  getTransfers(accountId: string, page = 0, size = 20) {
-    return this.#http.get<Page<TransferResponse>>('/api/transfers', {
-      params: { accountId, page, size },
-    });
+  getTransfers(accountId?: string, page = 0, size = 20) {
+    const params: Record<string, string | number> = { page, size };
+    if (accountId) params['accountId'] = accountId;
+    return this.#http.get<Page<TransferResponse>>('/api/transfers', { params });
   }
 }

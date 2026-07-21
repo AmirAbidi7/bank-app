@@ -39,12 +39,8 @@ export class TransactionsPage {
   fetchTransfers(page = 0) {
     this.loading.set(true);
     this.errorMessage.set(null);
-    const accountId = this.selectedAccountId();
-    const obs = accountId
-      ? this.#transactionService.getTransfers(accountId, page)
-      : this.#transactionService.getTransfers('', page);
-
-    obs.subscribe({
+    const accountId = this.selectedAccountId() || undefined;
+    this.#transactionService.getTransfers(accountId, page).subscribe({
       next: (res: Page<TransferResponse>) => {
         this.transfers.set(res.content);
         this.transferPage.set(res.number);
