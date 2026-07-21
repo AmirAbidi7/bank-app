@@ -1,0 +1,4 @@
+a:hover *,
+a[class*="bg-blue-950"] * {
+  color: var(--color-zinc-50);
+}

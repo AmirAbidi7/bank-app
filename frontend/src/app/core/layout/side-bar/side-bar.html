@@ -1,15 +1,14 @@
 <aside
-  class="overflow-hidden bg-white transition-all duration-300 h-[calc(100vh-3.5rem)]"
-  [class.w-52]="isOpen()"
-  [class.w-0]="!isOpen()"
-  [class.p-4]="isOpen()"
-  [class.p-0]="!isOpen()"
+  class="sticky left-0 w-52 h-full bg-white p-4 overflow-y-auto flex flex-col gap-16 border-r border-r-zinc-200"
 >
-  <div class="flex flex-col items-center justify-start h-full">
+  <a routerLink="/">This is where the logo should go!</a>
+  <div class="flex flex-col items-start justify-start gap-2">
     @for (item of navItems; track item.label) {
       <a
-        class="flex justify-start bg-zinc-50 hover:bg-zinc-200 rounded-md py-2 px-4 w-full gap-4"
+        class="flex items-center gap-4 w-full bg-zinc-50 hover:bg-blue-950 rounded-md py-2 px-4"
         [routerLink]="item.route"
+        routerLinkActive="!bg-blue-950 !text-white"
+        [routerLinkActiveOptions]="{ exact: item.route === '/' }"
       >
         <mat-icon>{{ item.icon }}</mat-icon>
         <p>{{ item.label }}</p>
