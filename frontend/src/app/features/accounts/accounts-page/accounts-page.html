@@ -1,1 +1,70 @@
-<p>Accounts page works!</p>
+<div class="p-6">
+  <app-page-header title="My Accounts">
+    <button
+      class="cursor-pointer rounded-lg bg-blue-950 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-900"
+      (click)="openNewAccountModal()"
+    >
+      Open New Account
+    </button>
+  </app-page-header>
+
+  @if (loading()) {
+    <div class="flex items-center justify-center py-20 text-zinc-400">Loading...</div>
+  } @else if (errorMessage(); as msg) {
+    <div class="rounded-lg bg-red-50 border border-red-200 p-4 text-red-700 flex items-center justify-between">
+      <span>{{ msg }}</span>
+      <button class="cursor-pointer text-red-500 underline text-sm" (click)="fetchAccounts()">Retry</button>
+    </div>
+  } @else {
+    <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
+      <app-summary-card label="Total Balance" [value]="totalBalance() + ' TND'" />
+      <app-summary-card label="Active Accounts" [value]="activeCount().toString()" />
+      <app-summary-card label="Total Accounts" [value]="accounts().length.toString()" />
+    </div>
+
+    <div class="bg-white shadow-sm border border-zinc-200 rounded-lg overflow-hidden">
+      <table class="w-full text-left">
+        <thead class="bg-blue-950 text-white">
+          <tr>
+            <th class="px-4 py-3 text-sm font-semibold">Name</th>
+            <th class="px-4 py-3 text-sm font-semibold">Balance</th>
+            <th class="px-4 py-3 text-sm font-semibold">Card (Last 4)</th>
+            <th class="px-4 py-3 text-sm font-semibold">Status</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-zinc-100">
+          @for (account of accounts(); track account.id) {
+            <tr
+              class="hover:bg-zinc-50 cursor-pointer transition-colors"
+              [routerLink]="['/accounts', account.id]"
+            >
+              <td class="px-4 py-3 text-sm font-medium text-zinc-900">{{ account.name }}</td>
+              <td class="px-4 py-3 text-sm text-zinc-700">{{ account.balance }} TND</td>
+              <td class="px-4 py-3 text-sm text-zinc-500">{{ account.cardNumber }}</td>
+              <td class="px-4 py-3">
+                <app-status-badge [value]="account.status" [status]="account.status" />
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="4" class="px-4 py-12 text-center text-zinc-400">
+                No accounts yet. Open one to get started.
+              </td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+  }
+</div>
+
+<app-modal
+  [open]="showNewAccountModal()"
+  title="Open New Account"
+  (close)="closeNewAccountModal()"
+>
+  <app-new-account-form
+    (submitted)="onCreateAccount($event)"
+    (cancelled)="closeNewAccountModal()"
+  />
+</app-modal>
