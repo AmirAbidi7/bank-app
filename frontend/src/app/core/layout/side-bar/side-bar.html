@@ -1,0 +1,19 @@
+<aside
+  class="overflow-hidden bg-white transition-all duration-300 h-[calc(100vh-3.5rem)]"
+  [class.w-52]="isOpen()"
+  [class.w-0]="!isOpen()"
+  [class.p-4]="isOpen()"
+  [class.p-0]="!isOpen()"
+>
+  <div class="flex flex-col items-center justify-start h-full">
+    @for (item of navItems; track item.label) {
+      <a
+        class="flex justify-start bg-zinc-50 hover:bg-zinc-200 rounded-md py-2 px-4 w-full gap-4"
+        [routerLink]="item.route"
+      >
+        <mat-icon>{{ item.icon }}</mat-icon>
+        <p>{{ item.label }}</p>
+      </a>
+    }
+  </div>
+</aside>

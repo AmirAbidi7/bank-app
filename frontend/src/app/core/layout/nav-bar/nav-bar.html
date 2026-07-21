@@ -1,0 +1,20 @@
+<header class="h-14 flex justify-between items-center p-4 bg-zinc-100">
+  <div class="flex justify-center items-center gap-4">
+    <button mat-icon-button (click)="toggleSidebar.emit()" aria-label="Toggle sidebar">
+      <mat-icon>list</mat-icon>
+    </button>
+    <a routerLink="/">This is where the logo should go!</a>
+  </div>
+
+  <nav>
+    <ul class="flex justify-between items-center gap-4">
+      @if (!authService.isLoggedin()) {
+        <li><a routerLink="/register" class="cursor-pointer">Sign up</a></li>
+        <li><a routerLink="/login" class="cursor-pointer">Log in</a></li>
+      } @else {
+        <p>Welcome {{ authService.user()?.firstName }}!</p>
+        <a class="cursor-pointer" (click)="signOut()">Log out</a>
+      }
+    </ul>
+  </nav>
+</header>

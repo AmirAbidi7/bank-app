@@ -5,3 +5,7 @@
 config/keys/
 **/app.jar
 *.class
+.settings/
+.classpath
+.project
+.factorypath

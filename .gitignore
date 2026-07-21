@@ -1,1 +1,8 @@
 config/keys/
+docs/
+
+# IDE
+.classpath
+.project
+.settings/
+.factorypath
