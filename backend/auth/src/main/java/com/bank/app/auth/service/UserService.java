@@ -35,6 +35,8 @@ public class UserService {
     }
     var user = User.builder()
         .email(request.email())
+        .firstName(request.firstName())
+        .lastName(request.lastName())
         .password(passwordEncoder.encode(request.password()))
         .roles("ROLE_USER")
         .build();
@@ -61,6 +63,8 @@ public class UserService {
     return new AuthResponse(
         user.getId(),
         user.getEmail(),
+        user.getFirstName(),
+        user.getLastName(),
         roles,
         accessToken,
         refreshToken,

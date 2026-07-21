@@ -39,7 +39,9 @@ public class AuthController {
     var authResponse = userService.register(request);
     setRefreshTokenCookie(httpResponse, authResponse.refreshToken());
     var body = new AuthResponse(
-        authResponse.userId(), authResponse.email(), authResponse.roles(),
+        authResponse.userId(), authResponse.email(),
+        authResponse.firstName(), authResponse.lastName(),
+        authResponse.roles(),
         authResponse.accessToken(), null, authResponse.expiresIn());
     return ResponseEntity.status(HttpStatus.CREATED).body(body);
   }
@@ -50,7 +52,9 @@ public class AuthController {
     var authResponse = userService.login(request);
     setRefreshTokenCookie(httpResponse, authResponse.refreshToken());
     var body = new AuthResponse(
-        authResponse.userId(), authResponse.email(), authResponse.roles(),
+        authResponse.userId(), authResponse.email(),
+        authResponse.firstName(), authResponse.lastName(),
+        authResponse.roles(),
         authResponse.accessToken(), null, authResponse.expiresIn());
     return ResponseEntity.ok(body);
   }
@@ -70,9 +74,29 @@ public class AuthController {
     var authResponse = refreshTokenService.refresh(refreshToken);
     setRefreshTokenCookie(httpResponse, authResponse.refreshToken());
     var body = new AuthResponse(
-        authResponse.userId(), authResponse.email(), authResponse.roles(),
+        authResponse.userId(), authResponse.email(),
+        authResponse.firstName(), authResponse.lastName(),
+        authResponse.roles(),
         authResponse.accessToken(), null, authResponse.expiresIn());
     return ResponseEntity.ok(body);
+  }
+
+  @PostMapping("/logout")
+  public ResponseEntity<Void> logout(HttpServletRequest request,
+      HttpServletResponse httpResponse) {
+    var cookies = request.getCookies();
+    if (cookies != null) {
+      Arrays.stream(cookies)
+          .filter(c -> "refresh_token".equals(c.getName()))
+          .findFirst()
+          .ifPresent(c -> refreshTokenService.revokeToken(c.getValue()));
+    }
+    var clearCookie = new Cookie("refresh_token", null);
+    clearCookie.setPath("/api/auth");
+    clearCookie.setHttpOnly(true);
+    clearCookie.setMaxAge(0);
+    httpResponse.addCookie(clearCookie);
+    return ResponseEntity.noContent().build();
   }
 
   private void setRefreshTokenCookie(HttpServletResponse response, String token) {
@@ -80,7 +104,7 @@ public class AuthController {
     cookie.setHttpOnly(true);
     cookie.setPath("/api/auth");
     cookie.setMaxAge(REFRESH_TOKEN_MAX_AGE);
-    cookie.setAttribute("SameSite", "Strict");
+    cookie.setAttribute("SameSite", "Lax");
     response.addCookie(cookie);
   }
 

@@ -24,7 +24,7 @@ class AuthControllerTest {
   @Test
   void loginShouldSetRefreshTokenCookie() throws Exception {
     var registerBody = """
-        {"email":"cookie-test@test.com","password":"Pass1234!"}
+        {"email":"cookie-test@test.com","firstName":"John","lastName":"Doe","password":"Pass1234!"}
         """;
     var loginBody = """
         {"email":"cookie-test@test.com","password":"Pass1234!"}
@@ -52,7 +52,7 @@ class AuthControllerTest {
   @Test
   void refreshShouldReadFromCookie() throws Exception {
     var registerBody = """
-        {"email":"cookie-refresh-test@test.com","password":"Pass1234!"}
+        {"email":"cookie-refresh-test@test.com","firstName":"Jane","lastName":"Doe","password":"Pass1234!"}
         """;
     var loginBody = """
         {"email":"cookie-refresh-test@test.com","password":"Pass1234!"}
