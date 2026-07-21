@@ -67,10 +67,18 @@ public class RefreshTokenService {
     return new AuthResponse(
         user.getId(),
         user.getEmail(),
+        user.getFirstName(),
+        user.getLastName(),
         roles,
         accessToken,
         newRefreshToken,
         jwtUtil.getAccessTokenExpiration());
+  }
+
+  public void revokeToken(String rawToken) {
+    var hash = hash(rawToken);
+    refreshTokenRepository.findByTokenHash(hash)
+        .ifPresent(token -> revokeAllForUser(token.getUser().getId()));
   }
 
   public void revokeAllForUser(java.util.UUID userId) {

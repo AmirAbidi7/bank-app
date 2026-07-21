@@ -1,6 +1,13 @@
 package com.bank.app.auth;
 
-import org.springframework.context.annotation.Profile;
+import jakarta.servlet.http.Cookie;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.validation.Valid;
+import lombok.AllArgsConstructor;
+
+import java.util.Arrays;
+
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
@@ -12,43 +19,96 @@ import org.springframework.web.bind.annotation.RestController;
 
 import com.bank.app.auth.dto.AuthResponse;
 import com.bank.app.auth.dto.LoginRequest;
-import com.bank.app.auth.dto.RefreshRequest;
 import com.bank.app.auth.dto.RegisterRequest;
 import com.bank.app.auth.service.RefreshTokenService;
 import com.bank.app.auth.service.UserService;
 
-import jakarta.validation.Valid;
-import lombok.AllArgsConstructor;
-
 @RestController
 @RequestMapping("/api/auth")
-@Profile("!test")
 @AllArgsConstructor
 public class AuthController {
 
   private final UserService userService;
   private final RefreshTokenService refreshTokenService;
 
+  private static final int REFRESH_TOKEN_MAX_AGE = 7 * 24 * 60 * 60;
+
   @PostMapping("/register")
-  public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request) {
-    var response = userService.register(request);
-    return ResponseEntity.status(HttpStatus.CREATED).body(response);
+  public ResponseEntity<AuthResponse> register(@Valid @RequestBody RegisterRequest request,
+      HttpServletResponse httpResponse) {
+    var authResponse = userService.register(request);
+    setRefreshTokenCookie(httpResponse, authResponse.refreshToken());
+    var body = new AuthResponse(
+        authResponse.userId(), authResponse.email(),
+        authResponse.firstName(), authResponse.lastName(),
+        authResponse.roles(),
+        authResponse.accessToken(), null, authResponse.expiresIn());
+    return ResponseEntity.status(HttpStatus.CREATED).body(body);
   }
 
   @PostMapping("/login")
-  public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request) {
-    var response = userService.login(request);
-    return ResponseEntity.ok(response);
+  public ResponseEntity<AuthResponse> login(@Valid @RequestBody LoginRequest request,
+      HttpServletResponse httpResponse) {
+    var authResponse = userService.login(request);
+    setRefreshTokenCookie(httpResponse, authResponse.refreshToken());
+    var body = new AuthResponse(
+        authResponse.userId(), authResponse.email(),
+        authResponse.firstName(), authResponse.lastName(),
+        authResponse.roles(),
+        authResponse.accessToken(), null, authResponse.expiresIn());
+    return ResponseEntity.ok(body);
   }
 
   @PostMapping("/refresh")
-  public ResponseEntity<AuthResponse> refresh(@Valid @RequestBody RefreshRequest request) {
-    var response = refreshTokenService.refresh(request.refreshToken());
-    return ResponseEntity.ok(response);
+  public ResponseEntity<AuthResponse> refresh(HttpServletRequest request,
+      HttpServletResponse httpResponse) {
+    var cookies = request.getCookies();
+    if (cookies == null) {
+      throw new IllegalArgumentException("No refresh token cookie");
+    }
+    var refreshToken = Arrays.stream(cookies)
+        .filter(c -> "refresh_token".equals(c.getName()))
+        .findFirst()
+        .orElseThrow(() -> new IllegalArgumentException("No refresh token cookie"))
+        .getValue();
+    var authResponse = refreshTokenService.refresh(refreshToken);
+    setRefreshTokenCookie(httpResponse, authResponse.refreshToken());
+    var body = new AuthResponse(
+        authResponse.userId(), authResponse.email(),
+        authResponse.firstName(), authResponse.lastName(),
+        authResponse.roles(),
+        authResponse.accessToken(), null, authResponse.expiresIn());
+    return ResponseEntity.ok(body);
+  }
+
+  @PostMapping("/logout")
+  public ResponseEntity<Void> logout(HttpServletRequest request,
+      HttpServletResponse httpResponse) {
+    var cookies = request.getCookies();
+    if (cookies != null) {
+      Arrays.stream(cookies)
+          .filter(c -> "refresh_token".equals(c.getName()))
+          .findFirst()
+          .ifPresent(c -> refreshTokenService.revokeToken(c.getValue()));
+    }
+    var clearCookie = new Cookie("refresh_token", null);
+    clearCookie.setPath("/api/auth");
+    clearCookie.setHttpOnly(true);
+    clearCookie.setMaxAge(0);
+    httpResponse.addCookie(clearCookie);
+    return ResponseEntity.noContent().build();
+  }
+
+  private void setRefreshTokenCookie(HttpServletResponse response, String token) {
+    var cookie = new Cookie("refresh_token", token);
+    cookie.setHttpOnly(true);
+    cookie.setPath("/api/auth");
+    cookie.setMaxAge(REFRESH_TOKEN_MAX_AGE);
+    cookie.setAttribute("SameSite", "Lax");
+    response.addCookie(cookie);
   }
 
   @ExceptionHandler(IllegalArgumentException.class)
-  @ResponseStatus(HttpStatus.BAD_REQUEST)
   public ResponseEntity<String> handleBadRequest(IllegalArgumentException e) {
     return ResponseEntity.badRequest().body(e.getMessage());
   }
