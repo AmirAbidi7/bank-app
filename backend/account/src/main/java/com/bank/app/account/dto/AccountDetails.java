@@ -15,7 +15,8 @@ public record AccountDetails(UUID id, @Length(min = 4, max = 4) String cardNumbe
     @PositiveOrZero BigDecimal balance, @NotNull AccountStatus status) {
 
   public static AccountDetails fromAccount(Account account) {
-    var cardNumber = account.getCardNumber().substring(12, 15);
+    var raw = account.getCardNumber().replace(" ", "");
+    var cardNumber = raw.length() >= 4 ? raw.substring(raw.length() - 4) : raw;
 
     return new AccountDetails(account.getId(), cardNumber, account.getName(), account.getBalance(),
         account.getStatus());

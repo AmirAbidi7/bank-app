@@ -21,7 +21,7 @@ export class TransactionsPage {
 
   accounts = signal<Account[]>([]);
   transfers = signal<TransferResponse[]>([]);
-  selectedAccountId = signal<string | null>(null);
+  selectedAccountId = signal<string>('');
   loading = signal(true);
   errorMessage = signal<string | null>(null);
   showNewTransferModal = signal(false);
@@ -31,15 +31,27 @@ export class TransactionsPage {
 
   constructor() {
     this.#accountService.getAccounts().subscribe({
-      next: (accs) => this.accounts.set(accs),
+      next: (accs) => {
+        this.accounts.set(accs);
+        if (accs.length > 0) {
+          this.selectedAccountId.set(accs[0].id);
+          this.fetchTransfers();
+        } else {
+          this.loading.set(false);
+        }
+      },
+      error: () => {
+        this.errorMessage.set('Failed to load accounts.');
+        this.loading.set(false);
+      },
     });
-    this.fetchTransfers();
   }
 
   fetchTransfers(page = 0) {
+    const accountId = this.selectedAccountId();
+    if (!accountId) return;
     this.loading.set(true);
     this.errorMessage.set(null);
-    const accountId = this.selectedAccountId() || undefined;
     this.#transactionService.getTransfers(accountId, page).subscribe({
       next: (res: Page<TransferResponse>) => {
         this.transfers.set(res.content);
@@ -55,7 +67,7 @@ export class TransactionsPage {
   }
 
   filterByAccount(accountId: string) {
-    this.selectedAccountId.set(accountId || null);
+    this.selectedAccountId.set(accountId);
     this.fetchTransfers();
   }
 

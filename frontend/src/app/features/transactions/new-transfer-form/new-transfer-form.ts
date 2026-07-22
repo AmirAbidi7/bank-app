@@ -1,7 +1,8 @@
-import { Component, input, output, signal } from '@angular/core';
+import { Component, inject, input, output, signal } from '@angular/core';
 import { form, FormField } from '@angular/forms/signals';
 import { TransferRequest } from '../../../core/transactions/transaction';
 import { Account } from '../../../core/accounts/account';
+import { AccountService } from '../../../core/accounts/account-service';
 
 @Component({
   selector: 'app-new-transfer-form',
@@ -29,7 +30,7 @@ import { Account } from '../../../core/accounts/account';
 
       <div class="flex flex-col gap-1.5">
         <label for="transfer-amount" class="text-sm font-medium text-zinc-700">Amount (TND)</label>
-        <input id="transfer-amount" type="number" min="0.01" step="0.01" placeholder="0.00"
+          <input id="transfer-amount" type="number" step="0.01" placeholder="0.00"
           class="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
           [formField]="formField.amount" />
       </div>
@@ -52,6 +53,8 @@ import { Account } from '../../../core/accounts/account';
   `,
 })
 export class NewTransferForm {
+  #accountService = inject(AccountService);
+
   accounts = input.required<Account[]>();
   submitted = output<TransferRequest>();
   cancelled = output<void>();
@@ -72,6 +75,24 @@ export class NewTransferForm {
     event.preventDefault();
     this.submitting.set(true);
     this.errorMessage.set(null);
-    this.submitted.emit(this.formModel());
+    const cardNumber = this.formField.recipientAccountId().value();
+    this.#accountService.getAccountIdByCardNumber(cardNumber).subscribe({
+      next: (res) => {
+        this.submitted.emit({
+          senderAccountId: this.formField.senderAccountId().value(),
+          recipientAccountId: res.accountId,
+          amount: this.formField.amount().value(),
+          idempotencyKey: this.formField.idempotencyKey?.().value() ?? crypto.randomUUID(),
+        });
+      },
+      error: (err) => {
+        if (err.status === 404) {
+          this.errorMessage.set('No account found with this card number.');
+        } else {
+          this.errorMessage.set('Failed to verify card number.');
+        }
+        this.submitting.set(false);
+      },
+    });
   }
 }

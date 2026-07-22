@@ -54,6 +54,7 @@ services:
       POSTGRES_PASSWORD: postgres
       JWT_PRIVATE_KEY_PATH: /etc/keys/private.pem
       JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
+      SERVICE_API_KEY: "${AUTH_API_KEY:-dev-auth-api-key}"
     volumes:
       - ./config/keys:/etc/keys:ro
     depends_on:
@@ -149,6 +150,7 @@ services:
       MAIL_PORT: 1025
       JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
       ACCOUNT_SERVICE_API_KEY: "${ACCOUNT_API_KEY:-dev-account-api-key}"
+      AUTH_SERVICE_API_KEY: "${AUTH_API_KEY:-dev-auth-api-key}"
     volumes:
       - ./config/keys:/etc/keys:ro
     depends_on:

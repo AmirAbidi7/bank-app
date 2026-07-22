@@ -26,7 +26,7 @@ import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 
 import com.bank.app.account.dto.AccountDetails;
-import com.bank.app.account.dto.AccountEmailResponse;
+import com.bank.app.account.dto.AccountUserIdResponse;
 import com.bank.app.account.dto.BalanceResponse;
 import com.bank.app.account.dto.CreateAccountRequest;
 import java.time.Instant;
@@ -77,7 +77,6 @@ class AccountServiceTest {
     activeAccount.setUserId(userId);
     activeAccount.setStatus(AccountStatus.ACTIVE);
     activeAccount.setBalance(new BigDecimal("100.00"));
-    activeAccount.setEmail("user@example.com");
     activeAccount.setCardNumber("4242424242424242");
   }
 
@@ -100,7 +99,7 @@ class AccountServiceTest {
   @Test
   void createAccount_withInitialBalance_setsBalanceAndActiveStatus() {
     var request = new CreateAccountRequest("Checking", "4242424242424242", 12, 30, new BigDecimal("50.00"),
-        "a@b.com", "12345678");
+        "12345678");
     when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
 
     AccountDetails result = accountService.createAccount(request, userId);
@@ -110,13 +109,13 @@ class AccountServiceTest {
     assertThat(captor.getValue().getBalance()).isEqualByComparingTo("50.00");
     assertThat(captor.getValue().getStatus()).isEqualTo(AccountStatus.ACTIVE);
     assertThat(captor.getValue().getUserId()).isEqualTo(userId);
-    assertThat(captor.getValue().getEmail()).isEqualTo("a@b.com");
+    assertThat(captor.getValue().getUserId()).isEqualTo(userId);
   }
 
   @Test
   void createAccount_withNullInitialBalance_defaultsToZero() {
     var request = new CreateAccountRequest("Savings", "4242424242424242", 12, 30, null,
-        "a@b.com", "12345678");
+        "12345678");
     when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
 
     accountService.createAccount(request, userId);
@@ -198,24 +197,24 @@ class AccountServiceTest {
   }
 
   // ──────────────────────────────────────────────
-  // 5. getEmail
+  // 5. getUserId
   // ──────────────────────────────────────────────
 
   @Test
-  void getEmail_found_returnsEmailResponse() {
+  void getUserId_found_returnsUserIdResponse() {
     when(accountRepository.findById(accountId)).thenReturn(Optional.of(activeAccount));
 
-    AccountEmailResponse result = accountService.getEmail(accountId);
+    AccountUserIdResponse result = accountService.getUserId(accountId);
 
     assertThat(result.accountId()).isEqualTo(accountId);
-    assertThat(result.email()).isEqualTo("user@example.com");
+    assertThat(result.userId()).isEqualTo(activeAccount.getUserId());
   }
 
   @Test
-  void getEmail_notFound_throws() {
+  void getUserId_notFound_throws() {
     when(accountRepository.findById(accountId)).thenReturn(Optional.empty());
 
-    assertThatThrownBy(() -> accountService.getEmail(accountId))
+    assertThatThrownBy(() -> accountService.getUserId(accountId))
         .isInstanceOf(IllegalArgumentException.class)
         .hasMessageContaining("not found");
   }

@@ -10,6 +10,7 @@ import org.hibernate.validator.constraints.Length;
 
 import com.bank.app.account.enums.AccountStatus;
 
+import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
@@ -38,6 +39,7 @@ public class Account {
   @Length(min = 2, max = 20)
   private String name;
 
+  @Column(unique = true)
   @NotNull
   private String cardNumber;
 
@@ -52,8 +54,6 @@ public class Account {
 
   @PositiveOrZero
   private BigDecimal balance;
-
-  private String email;
 
   @Pattern(regexp = "\\d{8}")
   private String phoneNumber;

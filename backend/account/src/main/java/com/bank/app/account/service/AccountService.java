@@ -9,8 +9,9 @@ import java.util.UUID;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import com.bank.app.account.dto.AccountCardResponse;
 import com.bank.app.account.dto.AccountDetails;
-import com.bank.app.account.dto.AccountEmailResponse;
+import com.bank.app.account.dto.AccountUserIdResponse;
 import com.bank.app.account.dto.BalanceResponse;
 import com.bank.app.account.dto.CashOperationRequest;
 import com.bank.app.account.dto.CashOperationResponse;
@@ -40,14 +41,21 @@ public class AccountService {
 
   @Transactional
   public AccountDetails createAccount(CreateAccountRequest request, UUID userId) {
+    var cardNumber = request.cardNumber().replace(" ", "");
+    if (cardNumber.length() != 16 || !cardNumber.matches("\\d+")) {
+      throw new IllegalArgumentException("Card number must be exactly 16 digits");
+    }
+    if (accountRepository.findByCardNumber(cardNumber).isPresent()) {
+      throw new IllegalArgumentException("Card number already in use");
+    }
+
     var account = new Account();
     account.setName(request.name());
-    account.setCardNumber(request.cardNumber());
+    account.setCardNumber(cardNumber);
     account.setExpiryMonth(request.expiryMonth());
     account.setExpiryYear(request.expiryYear());
     account.setBalance(request.initialBalance() != null ? request.initialBalance() : BigDecimal.ZERO);
     account.setPhoneNumber(request.phoneNumber());
-    account.setEmail(request.email());
     account.setUserId(userId);
     account.setStatus(AccountStatus.ACTIVE);
 
@@ -71,10 +79,10 @@ public class AccountService {
   }
 
   @Transactional(readOnly = true)
-  public AccountEmailResponse getEmail(UUID accountId) {
+  public AccountUserIdResponse getUserId(UUID accountId) {
     var account = accountRepository.findById(accountId)
         .orElseThrow(() -> new IllegalArgumentException("Account not found"));
-    return new AccountEmailResponse(account.getId(), account.getEmail());
+    return new AccountUserIdResponse(account.getId(), account.getUserId());
   }
 
   @Transactional(readOnly = true)
@@ -82,6 +90,14 @@ public class AccountService {
     return accountRepository.findAllByUserId(userId).stream()
         .map(AccountDetails::fromAccount)
         .toList();
+  }
+
+  @Transactional(readOnly = true)
+  public AccountCardResponse getAccountIdByCardNumber(String cardNumber) {
+    var cleaned = cardNumber.replace(" ", "");
+    var account = accountRepository.findByCardNumber(cleaned)
+        .orElseThrow(() -> new IllegalArgumentException("No account found with this card number"));
+    return new AccountCardResponse(account.getId());
   }
 
   @Transactional

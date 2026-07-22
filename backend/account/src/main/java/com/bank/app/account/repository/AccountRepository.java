@@ -16,6 +16,8 @@ import jakarta.persistence.LockModeType;
 public interface AccountRepository extends JpaRepository<Account, UUID> {
   List<Account> findAllByUserId(UUID userId);
 
+  Optional<Account> findByCardNumber(String cardNumber);
+
   Optional<Account> findByIdAndUserId(UUID id, UUID userId);
 
   @Lock(LockModeType.PESSIMISTIC_WRITE)

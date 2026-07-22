@@ -7,8 +7,13 @@ import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 
 import java.util.Arrays;
+import java.util.UUID;
 
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseCookie;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -20,6 +25,7 @@ import org.springframework.web.bind.annotation.RestController;
 import com.bank.app.auth.dto.AuthResponse;
 import com.bank.app.auth.dto.LoginRequest;
 import com.bank.app.auth.dto.RegisterRequest;
+import com.bank.app.auth.dto.UserEmailResponse;
 import com.bank.app.auth.service.RefreshTokenService;
 import com.bank.app.auth.service.UserService;
 
@@ -81,6 +87,12 @@ public class AuthController {
     return ResponseEntity.ok(body);
   }
 
+  @GetMapping("/internal/users/{userId}/email")
+  public ResponseEntity<UserEmailResponse> getUserEmail(@PathVariable UUID userId) {
+    var response = userService.getUserEmail(userId);
+    return ResponseEntity.ok(response);
+  }
+
   @PostMapping("/logout")
   public ResponseEntity<Void> logout(HttpServletRequest request,
       HttpServletResponse httpResponse) {
@@ -100,12 +112,13 @@ public class AuthController {
   }
 
   private void setRefreshTokenCookie(HttpServletResponse response, String token) {
-    var cookie = new Cookie("refresh_token", token);
-    cookie.setHttpOnly(true);
-    cookie.setPath("/api/auth");
-    cookie.setMaxAge(REFRESH_TOKEN_MAX_AGE);
-    cookie.setAttribute("SameSite", "Lax");
-    response.addCookie(cookie);
+    var cookie = ResponseCookie.from("refresh_token", token)
+        .httpOnly(true)
+        .path("/api/auth")
+        .maxAge(REFRESH_TOKEN_MAX_AGE)
+        .sameSite("Lax")
+        .build();
+    response.addHeader(HttpHeaders.SET_COOKIE, cookie.toString());
   }
 
   @ExceptionHandler(IllegalArgumentException.class)

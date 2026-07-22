@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { Account, CashOperation, CreateAccountRequest, Page } from './account';
+import { Account, AccountCardResponse, CashOperation, CreateAccountRequest, Page } from './account';
 
 @Service()
 export class AccountService {
@@ -16,6 +16,10 @@ export class AccountService {
 
   createAccount(data: CreateAccountRequest) {
     return this.#http.post<Account>('/api/accounts', data);
+  }
+
+  getAccountIdByCardNumber(cardNumber: string) {
+    return this.#http.get<AccountCardResponse>(`/api/accounts/by-card/${encodeURIComponent(cardNumber)}`);
   }
 
   getCashOperations(id: string, page = 0, size = 20) {

@@ -68,6 +68,7 @@ public class NotificationProcessor {
       email = accountClient.getEmail(accountId);
     } catch (IllegalArgumentException e) {
       log.warn("Failed to resolve email for cash {} {}: {}", verb, operationId, e.getMessage());
+      processedEventRepository.save(new ProcessedEvent(key));
       return;
     }
 
@@ -108,6 +109,7 @@ public class NotificationProcessor {
       senderEmail = accountClient.getEmail(senderId);
     } catch (IllegalArgumentException e) {
       log.warn("Failed to resolve sender email for transfer {}: {}", transferId, e.getMessage());
+      processedEventRepository.save(new ProcessedEvent(key));
       return;
     }
 
@@ -119,6 +121,7 @@ public class NotificationProcessor {
         recipientEmail = accountClient.getEmail(recipientId);
       } catch (IllegalArgumentException e) {
         log.warn("Failed to resolve recipient email for transfer {}: {}", transferId, e.getMessage());
+        processedEventRepository.save(new ProcessedEvent(key));
         return;
       }
       notify(transferId, recipientId, recipientEmail, amount, true, null, false);

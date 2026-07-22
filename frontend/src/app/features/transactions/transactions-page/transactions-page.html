@@ -11,9 +11,8 @@
   <div class="mb-4">
     <select
       class="rounded-lg border border-zinc-300 px-4 py-2 text-sm text-zinc-700 outline-none focus:border-zinc-900"
-      (change)="filterByAccount(($event.target as HTMLSelectElement).value)"
+      #accountFilter (change)="filterByAccount(accountFilter.value)"
     >
-      <option value="">All Accounts</option>
       @for (acc of accounts(); track acc.id) {
         <option [value]="acc.id">{{ acc.name }} ({{ acc.cardNumber }})</option>
       }

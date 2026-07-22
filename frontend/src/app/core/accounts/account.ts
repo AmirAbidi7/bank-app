@@ -12,8 +12,11 @@ export interface CreateAccountRequest {
   expiryMonth: number;
   expiryYear: number;
   initialBalance: number;
-  email?: string;
   phoneNumber?: string;
+}
+
+export interface AccountCardResponse {
+  accountId: string;
 }
 
 export interface CashOperation {

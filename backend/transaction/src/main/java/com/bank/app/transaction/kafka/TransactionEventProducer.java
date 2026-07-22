@@ -26,12 +26,12 @@ public class TransactionEventProducer {
   }
 
   private void send(String topic, Object event) {
-    kafkaTemplate.send(topic, event)
-        .whenComplete((result, ex) -> {
-          if (ex != null) {
-            log.error("Failed to publish event to topic {}: {}", topic, ex.getMessage(), ex);
-          }
-        });
+    try {
+      kafkaTemplate.send(topic, event).get(10, java.util.concurrent.TimeUnit.SECONDS);
+    } catch (Exception e) {
+      log.error("Failed to publish event to topic {}: {}", topic, e.getMessage(), e);
+      throw new RuntimeException("Failed to publish event to " + topic, e);
+    }
   }
 
   public void publishDebitRequest(UUID accountId, UUID transferId, BigDecimal amount) {

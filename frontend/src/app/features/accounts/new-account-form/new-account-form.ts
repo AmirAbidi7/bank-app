@@ -24,13 +24,13 @@ import { CreateAccountRequest } from '../../../core/accounts/account';
       <div class="flex gap-4">
         <div class="flex flex-1 flex-col gap-1.5">
           <label for="acct-exp-month" class="text-sm font-medium text-zinc-700">Expiry Month</label>
-          <input id="acct-exp-month" type="number" min="1" max="12" placeholder="1-12"
+          <input id="acct-exp-month" type="number" placeholder="1-12"
             class="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
             [formField]="formField.expiryMonth" />
         </div>
         <div class="flex flex-1 flex-col gap-1.5">
           <label for="acct-exp-year" class="text-sm font-medium text-zinc-700">Expiry Year</label>
-          <input id="acct-exp-year" type="number" min="26" max="99" placeholder="26-99"
+          <input id="acct-exp-year" type="number" placeholder="26-99"
             class="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
             [formField]="formField.expiryYear" />
         </div>
@@ -38,23 +38,16 @@ import { CreateAccountRequest } from '../../../core/accounts/account';
 
       <div class="flex flex-col gap-1.5">
         <label for="acct-balance" class="text-sm font-medium text-zinc-700">Initial Balance</label>
-        <input id="acct-balance" type="number" min="0" step="0.01" placeholder="0.00"
+          <input id="acct-balance" type="number" step="0.01" placeholder="0.00"
           class="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
           [formField]="formField.initialBalance" />
-      </div>
-
-      <div class="flex flex-col gap-1.5">
-        <label for="acct-email" class="text-sm font-medium text-zinc-700">Email (optional)</label>
-        <input id="acct-email" type="email" placeholder="you@example.com"
-          class="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
-          [formField]="formField.email" />
       </div>
 
       <div class="flex flex-col gap-1.5">
         <label for="acct-phone" class="text-sm font-medium text-zinc-700">Phone (optional)</label>
         <input id="acct-phone" type="text" placeholder="12345678"
           class="rounded-lg border border-zinc-300 px-4 py-2.5 text-sm text-zinc-900 outline-none transition-colors focus:border-zinc-900 focus:ring-2 focus:ring-zinc-900/10"
-          [formField]="formField.phoneNumber" />
+          [formField]="$any(formField.phoneNumber)" />
       </div>
 
       @if (errorMessage(); as msg) {
@@ -87,7 +80,6 @@ export class NewAccountForm {
     expiryMonth: 1,
     expiryYear: 26,
     initialBalance: 0,
-    email: '',
     phoneNumber: '',
   });
 

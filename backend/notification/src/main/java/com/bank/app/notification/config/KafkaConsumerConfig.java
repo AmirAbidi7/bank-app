@@ -44,7 +44,7 @@ public class KafkaConsumerConfig {
   @Bean
   public DefaultErrorHandler errorHandler() {
     var errorHandler = new DefaultErrorHandler(
-        (record, ex) -> log.error("Failed to process record: {}", ex.getMessage()),
+        (record, ex) -> log.error("Failed to process record", ex),
         new FixedBackOff(1000L, 3));
     errorHandler.addNotRetryableExceptions(IllegalArgumentException.class, IllegalStateException.class);
     return errorHandler;

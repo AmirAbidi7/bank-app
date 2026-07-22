@@ -1,6 +1,7 @@
 package com.bank.app.auth.service;
 
 import java.util.List;
+import java.util.UUID;
 
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
@@ -9,6 +10,7 @@ import org.springframework.transaction.annotation.Transactional;
 import com.bank.app.auth.dto.AuthResponse;
 import com.bank.app.auth.dto.LoginRequest;
 import com.bank.app.auth.dto.RegisterRequest;
+import com.bank.app.auth.dto.UserEmailResponse;
 import com.bank.app.auth.entity.User;
 import com.bank.app.auth.repository.UserRepository;
 
@@ -54,6 +56,12 @@ public class UserService {
       throw new IllegalStateException("Account is disabled");
     }
     return buildAuthResponse(user);
+  }
+
+  public UserEmailResponse getUserEmail(UUID userId) {
+    var user = userRepository.findById(userId)
+        .orElseThrow(() -> new IllegalArgumentException("User not found"));
+    return new UserEmailResponse(user.getId(), user.getEmail());
   }
 
   private AuthResponse buildAuthResponse(User user) {

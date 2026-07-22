@@ -1,4 +1,4 @@
-import { Component, inject, output } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import { MatIconModule } from '@angular/material/icon';
 import { RouterLink } from '@angular/router';
 import { AuthService } from '../../auth/auth-service';
@@ -11,7 +11,6 @@ import { AuthService } from '../../auth/auth-service';
 })
 export class NavBar {
   authService = inject(AuthService);
-  toggleSidebar = output<void>();
 
   signOut() {
     this.authService.logout().subscribe({

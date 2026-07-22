@@ -17,8 +17,9 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.ResponseStatus;
 import org.springframework.web.bind.annotation.RestController;
 
+import com.bank.app.account.dto.AccountCardResponse;
 import com.bank.app.account.dto.AccountDetails;
-import com.bank.app.account.dto.AccountEmailResponse;
+import com.bank.app.account.dto.AccountUserIdResponse;
 import com.bank.app.account.dto.BalanceResponse;
 import com.bank.app.account.dto.CashOperationRequest;
 import com.bank.app.account.dto.CashOperationResponse;
@@ -27,7 +28,6 @@ import com.bank.app.account.repository.CashOperationRepository;
 import com.bank.app.account.service.AccountService;
 import com.bank.app.auth.JwtAuthFilter.JwtPrincipal;
 
-import io.micrometer.core.ipc.http.HttpSender.Response;
 import jakarta.validation.Valid;
 import lombok.AllArgsConstructor;
 
@@ -66,9 +66,9 @@ public class AccountController {
     return ResponseEntity.ok(response);
   }
 
-  @GetMapping("/{id}/email")
-  public ResponseEntity<AccountEmailResponse> getEmail(@PathVariable UUID id) {
-    var response = accountService.getEmail(id);
+  @GetMapping("/{id}/user-id")
+  public ResponseEntity<AccountUserIdResponse> getUserId(@PathVariable UUID id) {
+    var response = accountService.getUserId(id);
     return ResponseEntity.ok(response);
   }
 
@@ -83,6 +83,12 @@ public class AccountController {
   public ResponseEntity<CashOperationResponse> withdraw(@PathVariable UUID id,
       @Valid @RequestBody CashOperationRequest request) {
     var response = accountService.withdraw(id, request);
+    return ResponseEntity.ok(response);
+  }
+
+  @GetMapping("/by-card/{cardNumber}")
+  public ResponseEntity<AccountCardResponse> getAccountByCardNumber(@PathVariable String cardNumber) {
+    var response = accountService.getAccountIdByCardNumber(cardNumber);
     return ResponseEntity.ok(response);
   }
 
