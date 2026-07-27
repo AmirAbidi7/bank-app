@@ -94,6 +94,8 @@ services:
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
       SERVICE_API_KEY: "${ACCOUNT_API_KEY:-dev-account-api-key}"
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_SECURITY: TRACE
+      LOGGING_LEVEL_ORG_SPRINGFRAMEWORK_WEB_SERVLET: TRACE
     volumes:
       - ./config/keys:/etc/keys:ro
     depends_on:

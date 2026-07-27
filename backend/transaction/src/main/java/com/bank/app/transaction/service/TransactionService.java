@@ -132,7 +132,8 @@ public class TransactionService {
     transaction.setTransactionStatus(TransactionStatus.FAILED);
     transactionRepository.save(transaction);
 
-    eventProducer.publishCreditRequest(transaction.getSenderID(), transaction.getId(), transaction.getAmount());
+    eventProducer.publishDebitReversalRequested(transaction.getSenderID(), transaction.getId(),
+        transaction.getAmount());
 
     eventProducer.publishTransferFailed(
         transaction.getId(), transaction.getSenderID(), transaction.getRecipientID(),

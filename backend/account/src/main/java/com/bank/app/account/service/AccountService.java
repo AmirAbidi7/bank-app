@@ -106,6 +106,7 @@ public class AccountService {
     if (!processedEvent.isEmpty()) {
       return;
     }
+
     if (amount.compareTo(BigDecimal.ZERO) <= 0) {
       throw new IllegalArgumentException("Debit amount must be positive");
     }

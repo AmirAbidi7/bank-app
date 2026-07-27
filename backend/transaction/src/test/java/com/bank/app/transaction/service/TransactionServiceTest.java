@@ -396,7 +396,7 @@ class TransactionServiceTest {
     verify(transactionRepository).save(captor.capture());
     assertThat(captor.getValue().getTransactionStatus()).isEqualTo(TransactionStatus.FAILED);
 
-    verify(eventProducer).publishCreditRequest(senderId, transferId, amount);
+    verify(eventProducer).publishDebitReversalRequested(senderId, transferId, amount);
     verify(eventProducer).publishTransferFailed(transferId, senderId, recipientId, amount, "Account is closed");
   }
 

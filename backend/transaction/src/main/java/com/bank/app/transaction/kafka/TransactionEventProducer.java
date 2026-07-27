@@ -42,6 +42,10 @@ public class TransactionEventProducer {
     send("credit-requested", new CreditRequest(accountId, transferId, amount));
   }
 
+  public void publishDebitReversalRequested(UUID accountId, UUID transferId, BigDecimal amount) {
+    send("debit-reversal-requested", new CreditRequest(accountId, transferId, amount));
+  }
+
   public void publishTransferStarted(UUID transferId, UUID senderId, UUID recipientId, BigDecimal amount) {
     send("transfer-started", new TransferStartedEvent(transferId, senderId, recipientId, amount));
   }
@@ -50,7 +54,8 @@ public class TransactionEventProducer {
     send("transfer-completed", new TransferCompletedEvent(transferId, senderId, recipientId, amount));
   }
 
-  public void publishTransferFailed(UUID transferId, UUID senderId, UUID recipientId, BigDecimal amount, String reason) {
+  public void publishTransferFailed(UUID transferId, UUID senderId, UUID recipientId, BigDecimal amount,
+      String reason) {
     send("transfer-failed", new TransferFailedEvent(transferId, senderId, recipientId, amount, reason));
   }
 }

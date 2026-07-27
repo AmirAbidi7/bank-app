@@ -3,7 +3,6 @@ package com.bank.app.account.config;
 import java.io.IOException;
 import java.util.List;
 
-import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.context.SecurityContextHolder;
@@ -41,5 +40,6 @@ public class ServiceAuthFilter extends OncePerRequestFilter {
     filterChain.doFilter(request, response);
   }
 
-  public record ServicePrincipal(String serviceName) {}
+  public record ServicePrincipal(String serviceName) {
+  }
 }
