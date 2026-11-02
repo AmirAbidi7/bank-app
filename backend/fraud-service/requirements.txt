@@ -1,3 +1,4 @@
 fastapi
 uvicorn
 pydantic
+lightgbm==4.7.0

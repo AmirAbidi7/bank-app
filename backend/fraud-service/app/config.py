@@ -30,5 +30,3 @@ class RuleConfig(BaseModel):
     # New account: young account sending a large transfer.
     new_account_max_age_days: int = 7
     new_account_min_amount: float = 2_000.0
-    # Score threshold reported while no ML model is loaded.
-    score_threshold: float = 0.5
