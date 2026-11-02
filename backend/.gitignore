@@ -3,6 +3,7 @@
 *.jar
 **/target/
 config/keys/
+!fraud-service/Dockerfile
 **/app.jar
 *.class
 .settings/
