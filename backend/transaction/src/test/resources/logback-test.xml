@@ -5,6 +5,10 @@
   <!-- The client tests deliberately exercise the fraud-service-down path. -->
   <logger name="com.bank.app.transaction.client.FraudClient" level="OFF" />
 
+  <!-- The admin API returns Spring Data Page directly, matching the rest of the project. -->
+  <logger name="org.springframework.data.web.config.SpringDataJackson3Configuration$PageModule$WarningLoggingModifier"
+      level="OFF" />
+
   <root level="WARN">
     <appender-ref ref="CONSOLE" />
   </root>

@@ -48,4 +48,15 @@ public interface TransactionRepository extends JpaRepository<Transaction, UUID> 
       @Param("excludedStatus") TransactionStatus excludedStatus);
 
   boolean existsBySenderIDAndRecipientID(UUID senderId, UUID recipientId);
+
+  @Query("""
+      select t
+      from Transaction t
+      where (:accountId is null or t.senderID = :accountId or t.recipientID = :accountId)
+        and (:status is null or t.transactionStatus = :status)
+      """)
+  Page<Transaction> search(
+      @Param("accountId") UUID accountId,
+      @Param("status") TransactionStatus status,
+      Pageable pageable);
 }
