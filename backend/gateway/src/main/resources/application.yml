@@ -26,3 +26,15 @@ spring:
                 - Path=/api/notifications/**
               filters:
                 - StripPrefix=1
+            - id: admin-accounts
+              uri: http://account-service:8081
+              predicates:
+                - Path=/api/admin/accounts/**
+              filters:
+                - StripPrefix=1
+            - id: admin-transfers
+              uri: http://transaction-service:8082
+              predicates:
+                - Path=/api/admin/transfers/**
+              filters:
+                - StripPrefix=1
