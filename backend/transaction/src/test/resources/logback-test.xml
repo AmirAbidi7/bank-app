@@ -1,0 +1,11 @@
+<configuration>
+  <include resource="org/springframework/boot/logging/logback/defaults.xml" />
+  <include resource="org/springframework/boot/logging/logback/console-appender.xml" />
+
+  <!-- The client tests deliberately exercise the fraud-service-down path. -->
+  <logger name="com.bank.app.transaction.client.FraudClient" level="OFF" />
+
+  <root level="WARN">
+    <appender-ref ref="CONSOLE" />
+  </root>
+</configuration>
