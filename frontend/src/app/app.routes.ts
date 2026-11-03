@@ -62,6 +62,14 @@ export const routes: Routes = [
                 (c) => c.AdminAccountsPage,
               ),
           },
+          {
+            path: 'accounts/:id',
+            canActivate: [authGuard, adminGuard],
+            loadComponent: () =>
+              import('./features/admin/admin-account-detail-page/admin-account-detail-page').then(
+                (c) => c.AdminAccountDetailPage,
+              ),
+          },
         ],
       },
       {

@@ -85,8 +85,8 @@ export class TransactionsPage {
         this.transfers.update((list) => [transfer, ...list]);
         this.closeNewTransferModal();
       },
-      error: () => {
-        this.errorMessage.set('Transfer failed. Please try again.');
+      error: (err: { error?: { message?: string } }) => {
+        this.errorMessage.set(err?.error?.message ?? 'Transfer failed. Please try again.');
       },
     });
   }

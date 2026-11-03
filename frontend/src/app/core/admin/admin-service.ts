@@ -1,6 +1,6 @@
 import { HttpClient } from '@angular/common/http';
 import { inject, Service } from '@angular/core';
-import { Page } from '../accounts/account';
+import { CashOperation, Page } from '../accounts/account';
 import { AdminAccount, AdminAccountFilters, AdminTransfer, AdminTransferFilters } from './admin';
 
 @Service()
@@ -18,6 +18,13 @@ export class AdminService {
 
   getAccount(id: string) {
     return this.#http.get<AdminAccount>(`/api/admin/accounts/${id}`);
+  }
+
+  getCashOperations(accountId: string, page = 0, size = 20) {
+    const params: Record<string, string | number> = { page, size };
+    return this.#http.get<Page<CashOperation>>(`/api/admin/accounts/${accountId}/cash-operations`, {
+      params,
+    });
   }
 
   getTransfers(filters: AdminTransferFilters = {}) {
