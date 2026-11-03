@@ -62,6 +62,12 @@ public class Account {
   @Enumerated(EnumType.STRING)
   private AccountStatus status = AccountStatus.ACTIVE;
 
+  private String reviewReason;
+
+  private Instant flaggedAt;
+
+  private UUID flaggedByTransferId;
+
   @CreationTimestamp
   private Instant createdAt;
 
