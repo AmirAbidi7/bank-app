@@ -1,8 +1,10 @@
 FROM eclipse-temurin:26-jdk-jammy AS builder
 WORKDIR /build
-COPY auth/mvnw auth/.mvn auth/pom.xml auth/
+COPY auth/mvnw /build/auth/mvnw
+COPY auth/.mvn /build/auth/.mvn
+COPY auth/pom.xml /build/auth/pom.xml
+COPY auth/src /build/auth/src
 RUN cd auth && ./mvnw dependency:go-offline -B
-COPY auth/src auth/src
 RUN cd auth && ./mvnw package -DskipTests -B
 
 FROM eclipse-temurin:26-jre-jammy

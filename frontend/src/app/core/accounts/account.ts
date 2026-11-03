@@ -3,7 +3,7 @@ export interface Account {
   name: string;
   balance: number;
   cardNumber: string;
-  status: 'ACTIVE' | 'FROZEN' | 'CLOSED';
+  status: 'ACTIVE' | 'FROZEN' | 'CLOSED' | 'UNDER_REVIEW';
 }
 
 export interface CreateAccountRequest {

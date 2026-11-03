@@ -1,6 +1,14 @@
 config/keys/
 docs/
 
+# PaySim dataset (download locally, never commit)
+ml/data/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+
 # IDE
 .classpath
 .project

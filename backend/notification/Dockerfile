@@ -1,13 +1,16 @@
 FROM eclipse-temurin:26-jdk-jammy AS builder
 WORKDIR /build
 
-COPY auth-lib/mvnw auth-lib/.mvn auth-lib/pom.xml auth-lib/
-COPY auth-lib/src auth-lib/src
+COPY auth-lib/mvnw /build/auth-lib/mvnw
+COPY auth-lib/.mvn /build/auth-lib/.mvn
+COPY auth-lib/pom.xml /build/auth-lib/pom.xml
+COPY auth-lib/src /build/auth-lib/src
 RUN cd auth-lib && ./mvnw install -DskipTests -B
 
-COPY notification/mvnw notification/.mvn notification/pom.xml notification/
-RUN cd notification && ./mvnw dependency:go-offline -B
-COPY notification/src notification/src
+COPY notification/mvnw /build/notification/mvnw
+COPY notification/.mvn /build/notification/.mvn
+COPY notification/pom.xml /build/notification/pom.xml
+COPY notification/src /build/notification/src
 RUN cd notification && ./mvnw package -DskipTests -B
 
 FROM eclipse-temurin:26-jre-jammy

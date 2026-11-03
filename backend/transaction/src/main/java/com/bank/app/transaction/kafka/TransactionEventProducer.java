@@ -10,6 +10,7 @@ import org.springframework.stereotype.Component;
 
 import com.bank.app.transaction.event.CreditRequest;
 import com.bank.app.transaction.event.DebitRequest;
+import com.bank.app.transaction.event.TransferBlockedEvent;
 import com.bank.app.transaction.event.TransferCompletedEvent;
 import com.bank.app.transaction.event.TransferFailedEvent;
 import com.bank.app.transaction.event.TransferStartedEvent;
@@ -57,5 +58,10 @@ public class TransactionEventProducer {
   public void publishTransferFailed(UUID transferId, UUID senderId, UUID recipientId, BigDecimal amount,
       String reason) {
     send("transfer-failed", new TransferFailedEvent(transferId, senderId, recipientId, amount, reason));
+  }
+
+  public void publishTransferBlocked(UUID transferId, UUID senderId, UUID recipientId, BigDecimal amount,
+      String reason, double score) {
+    send("transfer-blocked", new TransferBlockedEvent(transferId, senderId, recipientId, amount, reason, score));
   }
 }

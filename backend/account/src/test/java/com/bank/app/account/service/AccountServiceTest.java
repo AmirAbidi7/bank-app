@@ -24,11 +24,16 @@ import org.mockito.ArgumentCaptor;
 import org.mockito.InjectMocks;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.data.domain.PageImpl;
+import org.springframework.data.domain.PageRequest;
 
 import com.bank.app.account.dto.AccountDetails;
 import com.bank.app.account.dto.AccountUserIdResponse;
+import com.bank.app.account.dto.AdminAccountResponse;
 import com.bank.app.account.dto.BalanceResponse;
 import com.bank.app.account.dto.CreateAccountRequest;
+import com.bank.app.account.dto.FlagAccountRequest;
+import com.bank.app.account.dto.RiskContextResponse;
 import java.time.Instant;
 
 import com.bank.app.account.dto.CashOperationRequest;
@@ -657,5 +662,263 @@ class AccountServiceTest {
 
     assertThat(result.id()).isEqualTo(existingOp.getId());
     verify(accountRepository, never()).findByIdWithLocking(any());
+  }
+
+  // ──────────────────────────────────────────────
+  // 13. risk context
+  // ──────────────────────────────────────────────
+
+  @Test
+  void getRiskContext_returnsStatusBalanceAndCreatedAt() {
+    var createdAt = Instant.parse("2026-01-02T03:04:05Z");
+    activeAccount.setCreatedAt(createdAt);
+    when(accountRepository.findById(accountId)).thenReturn(Optional.of(activeAccount));
+
+    RiskContextResponse result = accountService.getRiskContext(accountId);
+
+    assertThat(result.accountId()).isEqualTo(accountId);
+    assertThat(result.status()).isEqualTo(AccountStatus.ACTIVE);
+    assertThat(result.balance()).isEqualByComparingTo("100.00");
+    assertThat(result.createdAt()).isEqualTo(createdAt);
+  }
+
+  @Test
+  void getRiskContext_notFound_throws() {
+    when(accountRepository.findById(accountId)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> accountService.getRiskContext(accountId))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("not found");
+  }
+
+  // ──────────────────────────────────────────────
+  // 14. flagAccount
+  // ──────────────────────────────────────────────
+
+  @Test
+  void flagAccount_active_setsUnderReviewAndStoresFlag() {
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    accountService.flagAccount(accountId, new FlagAccountRequest(transferId, "High fraud score", 0.92));
+
+    ArgumentCaptor<Account> captor = ArgumentCaptor.forClass(Account.class);
+    verify(accountRepository).save(captor.capture());
+    assertThat(captor.getValue().getStatus()).isEqualTo(AccountStatus.UNDER_REVIEW);
+    assertThat(captor.getValue().getReviewReason()).isEqualTo("High fraud score");
+    assertThat(captor.getValue().getFlaggedByTransferId()).isEqualTo(transferId);
+    assertThat(captor.getValue().getFlaggedAt()).isNotNull();
+  }
+
+  @Test
+  void flagAccount_alreadyUnderReview_keepsFirstFlag() {
+    var firstTime = Instant.parse("2026-01-02T03:04:05Z");
+    var firstTransfer = UUID.randomUUID();
+    activeAccount.setStatus(AccountStatus.UNDER_REVIEW);
+    activeAccount.setReviewReason("first reason");
+    activeAccount.setFlaggedAt(firstTime);
+    activeAccount.setFlaggedByTransferId(firstTransfer);
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+
+    accountService.flagAccount(accountId, new FlagAccountRequest(transferId, "second reason", 0.99));
+
+    verify(accountRepository, never()).save(any());
+    assertThat(activeAccount.getReviewReason()).isEqualTo("first reason");
+    assertThat(activeAccount.getFlaggedAt()).isEqualTo(firstTime);
+    assertThat(activeAccount.getFlaggedByTransferId()).isEqualTo(firstTransfer);
+  }
+
+  @Test
+  void flagAccount_frozen_doesNotOverrideStatus() {
+    activeAccount.setStatus(AccountStatus.FROZEN);
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+
+    accountService.flagAccount(accountId, new FlagAccountRequest(transferId, "fraud", 0.9));
+
+    verify(accountRepository, never()).save(any());
+    assertThat(activeAccount.getStatus()).isEqualTo(AccountStatus.FROZEN);
+    assertThat(activeAccount.getReviewReason()).isNull();
+  }
+
+  @Test
+  void flagAccount_notFound_throws() {
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> accountService.flagAccount(accountId, new FlagAccountRequest(transferId, "fraud", 0.9)))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("not found");
+  }
+
+  // ──────────────────────────────────────────────
+  // 15. clearReview
+  // ──────────────────────────────────────────────
+
+  @Test
+  void clearReview_underReview_restoresActiveAndClearsFlags() {
+    activeAccount.setStatus(AccountStatus.UNDER_REVIEW);
+    activeAccount.setReviewReason("fraud");
+    activeAccount.setFlaggedAt(Instant.now());
+    activeAccount.setFlaggedByTransferId(transferId);
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    AdminAccountResponse result = accountService.clearReview(accountId);
+
+    assertThat(result.status()).isEqualTo(AccountStatus.ACTIVE);
+    assertThat(result.reviewReason()).isNull();
+    assertThat(result.flaggedAt()).isNull();
+    assertThat(result.flaggedByTransferId()).isNull();
+  }
+
+  @Test
+  void clearReview_active_throwsAndDoesNotSave() {
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+
+    assertThatThrownBy(() -> accountService.clearReview(accountId))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("not under review");
+
+    verify(accountRepository, never()).save(any());
+  }
+
+  // ──────────────────────────────────────────────
+  // 16. admin freeze / unfreeze
+  // ──────────────────────────────────────────────
+
+  @Test
+  void adminFreeze_active_becomesFrozen() {
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    AdminAccountResponse result = accountService.adminFreeze(accountId);
+
+    assertThat(result.status()).isEqualTo(AccountStatus.FROZEN);
+  }
+
+  @Test
+  void adminFreeze_underReview_becomesFrozen() {
+    activeAccount.setStatus(AccountStatus.UNDER_REVIEW);
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    AdminAccountResponse result = accountService.adminFreeze(accountId);
+
+    assertThat(result.status()).isEqualTo(AccountStatus.FROZEN);
+  }
+
+  @Test
+  void adminFreeze_closed_throws() {
+    activeAccount.setStatus(AccountStatus.CLOSED);
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+
+    assertThatThrownBy(() -> accountService.adminFreeze(accountId))
+        .isInstanceOf(IllegalStateException.class);
+
+    verify(accountRepository, never()).save(any());
+  }
+
+  @Test
+  void adminUnfreeze_frozen_becomesActiveAndClearsFlags() {
+    activeAccount.setStatus(AccountStatus.FROZEN);
+    activeAccount.setReviewReason("fraud");
+    activeAccount.setFlaggedAt(Instant.now());
+    activeAccount.setFlaggedByTransferId(transferId);
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    AdminAccountResponse result = accountService.adminUnfreeze(accountId);
+
+    assertThat(result.status()).isEqualTo(AccountStatus.ACTIVE);
+    assertThat(result.reviewReason()).isNull();
+    assertThat(result.flaggedAt()).isNull();
+    assertThat(result.flaggedByTransferId()).isNull();
+  }
+
+  @Test
+  void adminUnfreeze_active_throws() {
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+
+    assertThatThrownBy(() -> accountService.adminUnfreeze(accountId))
+        .isInstanceOf(IllegalStateException.class);
+
+    verify(accountRepository, never()).save(any());
+  }
+
+  // ──────────────────────────────────────────────
+  // 17. admin account lookup and search
+  // ──────────────────────────────────────────────
+
+  @Test
+  void getAdminAccount_found_returnsResponseWithMaskedCard() {
+    when(accountRepository.findById(accountId)).thenReturn(Optional.of(activeAccount));
+
+    AdminAccountResponse result = accountService.getAdminAccount(accountId);
+
+    assertThat(result.id()).isEqualTo(accountId);
+    assertThat(result.status()).isEqualTo(AccountStatus.ACTIVE);
+    assertThat(result.cardNumber()).isEqualTo("4242");
+  }
+
+  @Test
+  void getAdminAccount_notFound_throws() {
+    when(accountRepository.findById(accountId)).thenReturn(Optional.empty());
+
+    assertThatThrownBy(() -> accountService.getAdminAccount(accountId))
+        .isInstanceOf(IllegalArgumentException.class)
+        .hasMessageContaining("not found");
+  }
+
+  @Test
+  void searchAccounts_withStatusAndQuery_passesNormalizedFilters() {
+    var pageable = PageRequest.of(0, 20);
+    var page = new PageImpl<>(List.of(activeAccount), pageable, 1);
+    when(accountRepository.search(AccountStatus.UNDER_REVIEW, "John 4242", "4242", pageable)).thenReturn(page);
+
+    var result = accountService.searchAccounts(AccountStatus.UNDER_REVIEW, " John 4242 ", pageable);
+
+    assertThat(result.getTotalElements()).isEqualTo(1);
+    assertThat(result.getContent().get(0).id()).isEqualTo(accountId);
+  }
+
+  @Test
+  void searchAccounts_blankQueryAndNoStatus_passesNullFilters() {
+    var pageable = PageRequest.of(0, 20);
+    when(accountRepository.search(null, null, null, pageable)).thenReturn(new PageImpl<>(List.of(), pageable, 0));
+
+    var result = accountService.searchAccounts(null, "   ", pageable);
+
+    assertThat(result).isEmpty();
+  }
+
+  // ──────────────────────────────────────────────
+  // 18. debit / credit while under review
+  // ──────────────────────────────────────────────
+
+  @Test
+  void debit_underReview_publishesFailedAndLeavesBalanceUnchanged() {
+    activeAccount.setStatus(AccountStatus.UNDER_REVIEW);
+    when(processedEventRepository.findById(transferId + ":debit")).thenReturn(Optional.empty());
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+
+    assertThatThrownBy(() -> accountService.debit(accountId, new BigDecimal("10.00"), transferId))
+        .isInstanceOf(IllegalStateException.class)
+        .hasMessageContaining("under review");
+
+    verify(eventProducer).publishDebitFailed(eq(accountId), eq(transferId), contains("under review"));
+    verify(accountRepository, never()).save(any());
+    assertThat(activeAccount.getBalance()).isEqualByComparingTo("100.00");
+  }
+
+  @Test
+  void credit_underReview_succeeds() {
+    activeAccount.setStatus(AccountStatus.UNDER_REVIEW);
+    when(processedEventRepository.findById(transferId + ":credit")).thenReturn(Optional.empty());
+    when(accountRepository.findByIdWithLocking(accountId)).thenReturn(Optional.of(activeAccount));
+    when(accountRepository.save(any(Account.class))).thenAnswer(inv -> inv.getArgument(0));
+
+    accountService.credit(accountId, new BigDecimal("10.00"), transferId);
+
+    verify(eventProducer).publishCreditCompleted(eq(accountId), eq(transferId), eq(new BigDecimal("110.00")));
+    assertThat(activeAccount.getBalance()).isEqualByComparingTo("110.00");
   }
 }

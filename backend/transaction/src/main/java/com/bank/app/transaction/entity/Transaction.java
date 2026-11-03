@@ -53,4 +53,13 @@ public class Transaction {
   @Column(unique = true)
   private String idempotencyKey;
 
+  private Double fraudScore;
+
+  @Column(length = 4000)
+  private String fraudReasons;
+
+  private String fraudModelVersion;
+
+  private Instant fraudCheckedAt;
+
 }

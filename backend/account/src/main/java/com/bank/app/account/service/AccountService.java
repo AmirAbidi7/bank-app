@@ -6,16 +6,21 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.bank.app.account.dto.AccountCardResponse;
 import com.bank.app.account.dto.AccountDetails;
 import com.bank.app.account.dto.AccountUserIdResponse;
+import com.bank.app.account.dto.AdminAccountResponse;
 import com.bank.app.account.dto.BalanceResponse;
 import com.bank.app.account.dto.CashOperationRequest;
 import com.bank.app.account.dto.CashOperationResponse;
 import com.bank.app.account.dto.CreateAccountRequest;
+import com.bank.app.account.dto.FlagAccountRequest;
+import com.bank.app.account.dto.RiskContextResponse;
 import com.bank.app.account.entity.Account;
 import com.bank.app.account.entity.CashOperation;
 import com.bank.app.account.entity.ProcessedEvent;
@@ -115,8 +120,9 @@ public class AccountService {
         .orElseThrow(() -> new IllegalArgumentException("Account not found"));
 
     if (account.getStatus() != AccountStatus.ACTIVE) {
-      eventProducer.publishDebitFailed(accountId, transferId, "Account is " + account.getStatus().name().toLowerCase());
-      throw new IllegalStateException("Account is " + account.getStatus().name().toLowerCase());
+      var reason = "Account is " + account.getStatus().name().toLowerCase().replace('_', ' ');
+      eventProducer.publishDebitFailed(accountId, transferId, reason);
+      throw new IllegalStateException(reason);
     }
 
     if (account.getBalance().compareTo(amount) < 0) {
@@ -272,5 +278,99 @@ public class AccountService {
     account.setStatus(AccountStatus.CLOSED);
     var saved = accountRepository.save(account);
     return AccountDetails.fromAccount(saved);
+  }
+
+  @Transactional(readOnly = true)
+  public RiskContextResponse getRiskContext(UUID accountId) {
+    var account = findAccount(accountId);
+    return new RiskContextResponse(account.getId(), account.getStatus(), account.getBalance(),
+        account.getCreatedAt());
+  }
+
+  @Transactional
+  public void flagAccount(UUID accountId, FlagAccountRequest request) {
+    var account = accountRepository.findByIdWithLocking(accountId)
+        .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+
+    if (account.getStatus() != AccountStatus.ACTIVE) {
+      return;
+    }
+
+    account.setStatus(AccountStatus.UNDER_REVIEW);
+    account.setReviewReason(request.reason());
+    account.setFlaggedAt(Instant.now());
+    account.setFlaggedByTransferId(request.transferId());
+    accountRepository.save(account);
+  }
+
+  @Transactional(readOnly = true)
+  public AdminAccountResponse getAdminAccount(UUID accountId) {
+    return AdminAccountResponse.fromAccount(findAccount(accountId));
+  }
+
+  @Transactional(readOnly = true)
+  public Page<AdminAccountResponse> searchAccounts(AccountStatus status, String q, Pageable pageable) {
+    var nameQuery = q == null || q.isBlank() ? null : q.trim();
+    var cardQuery = nameQuery == null ? null : digitsOnly(nameQuery);
+    return accountRepository.search(status, nameQuery, cardQuery, pageable)
+        .map(AdminAccountResponse::fromAccount);
+  }
+
+  @Transactional
+  public AdminAccountResponse clearReview(UUID accountId) {
+    var account = accountRepository.findByIdWithLocking(accountId)
+        .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+
+    if (account.getStatus() != AccountStatus.UNDER_REVIEW) {
+      throw new IllegalStateException("Account is not under review");
+    }
+
+    account.setStatus(AccountStatus.ACTIVE);
+    clearReviewFields(account);
+    return AdminAccountResponse.fromAccount(accountRepository.save(account));
+  }
+
+  @Transactional
+  public AdminAccountResponse adminFreeze(UUID accountId) {
+    var account = accountRepository.findByIdWithLocking(accountId)
+        .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+
+    if (account.getStatus() != AccountStatus.ACTIVE && account.getStatus() != AccountStatus.UNDER_REVIEW) {
+      throw new IllegalStateException(
+          "Cannot freeze account with status " + account.getStatus().name().toLowerCase());
+    }
+
+    account.setStatus(AccountStatus.FROZEN);
+    return AdminAccountResponse.fromAccount(accountRepository.save(account));
+  }
+
+  @Transactional
+  public AdminAccountResponse adminUnfreeze(UUID accountId) {
+    var account = accountRepository.findByIdWithLocking(accountId)
+        .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+
+    if (account.getStatus() != AccountStatus.FROZEN) {
+      throw new IllegalStateException("Account is not frozen");
+    }
+
+    account.setStatus(AccountStatus.ACTIVE);
+    clearReviewFields(account);
+    return AdminAccountResponse.fromAccount(accountRepository.save(account));
+  }
+
+  private Account findAccount(UUID accountId) {
+    return accountRepository.findById(accountId)
+        .orElseThrow(() -> new IllegalArgumentException("Account not found"));
+  }
+
+  private static String digitsOnly(String value) {
+    var digits = value.replaceAll("\\D", "");
+    return digits.isEmpty() ? null : digits;
+  }
+
+  private static void clearReviewFields(Account account) {
+    account.setReviewReason(null);
+    account.setFlaggedAt(null);
+    account.setFlaggedByTransferId(null);
   }
 }

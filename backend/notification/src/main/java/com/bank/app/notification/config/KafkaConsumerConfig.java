@@ -36,7 +36,8 @@ public class KafkaConsumerConfig {
         "com.bank.app.account.event.CashDepositedEvent:com.bank.app.notification.event.CashDepositedEvent,"
         + "com.bank.app.account.event.CashWithdrawnEvent:com.bank.app.notification.event.CashWithdrawnEvent,"
         + "com.bank.app.transaction.event.TransferCompletedEvent:com.bank.app.notification.event.TransferCompletedEvent,"
-        + "com.bank.app.transaction.event.TransferFailedEvent:com.bank.app.notification.event.TransferFailedEvent");
+        + "com.bank.app.transaction.event.TransferFailedEvent:com.bank.app.notification.event.TransferFailedEvent,"
+        + "com.bank.app.transaction.event.TransferBlockedEvent:com.bank.app.notification.event.TransferBlockedEvent");
     config.put(ConsumerConfig.AUTO_OFFSET_RESET_CONFIG, "earliest");
     return new DefaultKafkaConsumerFactory<>(config);
   }

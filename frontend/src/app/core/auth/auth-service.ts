@@ -16,6 +16,7 @@ export class AuthService {
   ready = this.#ready.asReadonly();
   user = this.#user.asReadonly();
   token = this.#token.asReadonly();
+  isAdmin = computed(() => this.user()?.roles.includes('ROLE_ADMIN') ?? false);
 
   async init() {
     if (this.#inited) return;
@@ -24,12 +25,7 @@ export class AuthService {
       const res = await firstValueFrom(
         this.#http.post<AuthResponse>('/api/auth/refresh', {}, { withCredentials: true }),
       );
-      this.#user.set({
-        id: res.userId,
-        email: res.email,
-        firstName: res.firstName,
-        lastName: res.lastName,
-      });
+      this.#user.set(this.#toUser(res));
       this.#token.set(res.accessToken);
     } catch {
       // Not logged in — that's fine
@@ -42,12 +38,7 @@ export class AuthService {
     return this.#http.post<AuthResponse>('/api/auth/login', data, { withCredentials: true }).pipe(
       tap((res) => {
         this.#token.set(res.accessToken);
-        this.#user.set({
-          id: res.userId,
-          firstName: res.firstName,
-          lastName: res.lastName,
-          email: res.email,
-        });
+        this.#user.set(this.#toUser(res));
       }),
     );
   }
@@ -58,12 +49,7 @@ export class AuthService {
       .pipe(
         tap((res) => {
           this.#token.set(res.accessToken);
-          this.#user.set({
-            id: res.userId,
-            firstName: res.firstName,
-            lastName: res.lastName,
-            email: res.email,
-          });
+          this.#user.set(this.#toUser(res));
         }),
       );
   }
@@ -72,12 +58,7 @@ export class AuthService {
     return this.#http.post<AuthResponse>('/api/auth/refresh', {}, { withCredentials: true }).pipe(
       tap((res) => {
         this.#token.set(res.accessToken);
-        this.#user.set({
-          id: res.userId,
-          firstName: res.firstName,
-          lastName: res.lastName,
-          email: res.email,
-        });
+        this.#user.set(this.#toUser(res));
       }),
     );
   }
@@ -89,5 +70,15 @@ export class AuthService {
         this.#token.set(null);
       }),
     );
+  }
+
+  #toUser(res: AuthResponse): User {
+    return {
+      id: res.userId,
+      email: res.email,
+      firstName: res.firstName,
+      lastName: res.lastName,
+      roles: res.roles ?? [],
+    };
   }
 }

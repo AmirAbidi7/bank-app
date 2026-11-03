@@ -1,0 +1,59 @@
+<div class="p-6">
+  <app-page-header title="Admin — Account Detail" />
+
+  @if (loading()) {
+    <div class="flex items-center justify-center py-20 text-zinc-400">Loading...</div>
+  } @else if (errorMessage(); as msg) {
+    <div class="rounded-lg bg-red-50 border border-red-200 p-4 text-red-700">{{ msg }}</div>
+  } @else {
+    @if (account(); as acc) {
+    <div class="bg-white shadow-sm border border-zinc-200 rounded-lg p-6 mb-6">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="text-xl font-bold text-blue-950">{{ acc.name }}</h2>
+          <p class="text-sm text-zinc-500">Card ending {{ acc.cardNumber }} &middot; {{ acc.balance }} TND</p>
+        </div>
+        <app-status-badge [value]="acc.status" [status]="acc.status" />
+      </div>
+
+      <div class="border-t border-zinc-100 pt-4">
+        <h3 class="text-sm font-semibold text-zinc-500 uppercase tracking-wide mb-2">Security flag</h3>
+        <p class="text-sm text-zinc-900 mb-2">
+          <span class="font-medium">Reason:</span> {{ acc.reviewReason }}
+        </p>
+        <p class="text-sm text-zinc-900 mb-2">
+          <span class="font-medium">Flagged at:</span>
+          {{ acc.flaggedAt | date : 'medium' }}
+        </p>
+        <p class="text-sm text-zinc-900">
+          <span class="font-medium">Blocked transfer:</span> {{ acc.flaggedByTransferId }}
+        </p>
+      </div>
+    </div>
+
+    <div class="bg-white shadow-sm border border-zinc-200 rounded-lg p-6">
+      <h3 class="text-lg font-semibold text-blue-950 mb-4">Review actions</h3>
+      <div class="flex gap-3">
+        <button
+          class="cursor-pointer rounded-lg bg-blue-950 px-4 py-2 text-sm font-semibold text-white transition-colors hover:bg-blue-900"
+          (click)="onClearReview()"
+        >
+          Clear Review
+        </button>
+        <button
+          class="cursor-pointer rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-50"
+          (click)="onFreeze()"
+        >
+          Freeze Account
+        </button>
+        <button
+          class="cursor-pointer rounded-lg border border-zinc-300 px-4 py-2 text-sm font-semibold text-zinc-700 transition-colors hover:bg-zinc-50"
+          (click)="onUnfreeze()"
+        >
+          Unfreeze Account
+        </button>
+      </div>
+    </div>
+    }
+  }
+</div>

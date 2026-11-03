@@ -29,6 +29,7 @@ import com.bank.app.notification.entity.Receipt;
 import com.bank.app.notification.enums.NotificationStatus;
 import com.bank.app.notification.event.CashDepositedEvent;
 import com.bank.app.notification.event.CashWithdrawnEvent;
+import com.bank.app.notification.event.TransferBlockedEvent;
 import com.bank.app.notification.repository.ProcessedEventRepository;
 import com.bank.app.notification.repository.ReceiptRepository;
 
@@ -185,6 +186,70 @@ class NotificationProcessorTest {
     assertThat(receipt.getStatus()).isEqualTo(NotificationStatus.FAILED);
     assertThat(receipt.getAccountId()).isEqualTo(senderId);
     assertThat(receipt.getFailureReason()).contains("Bad address");
+  }
+
+  // ──────────────────────────────────────────────
+  // onTransferBlocked
+  // ──────────────────────────────────────────────
+
+  @Test
+  void onTransferBlocked_happyPath_sendsOnlySenderEmailWithReason() {
+    when(processedEventRepository.existsById(transferId + ":notification-blocked")).thenReturn(false);
+    when(accountClient.getEmail(senderId)).thenReturn("blocked-sender@example.com");
+
+    notificationProcessor.onTransferBlocked(
+        new TransferBlockedEvent(transferId, senderId, recipientId, amount, "Too many transfers", 0.93));
+
+    verify(processedEventRepository).save(argThat(pe -> pe.getKey().equals(transferId + ":notification-blocked")));
+
+    ArgumentCaptor<Receipt> receiptCaptor = ArgumentCaptor.forClass(Receipt.class);
+    verify(receiptRepository).save(receiptCaptor.capture());
+    var receipt = receiptCaptor.getValue();
+    assertThat(receipt.getTransferId()).isEqualTo(transferId);
+    assertThat(receipt.getAccountId()).isEqualTo(senderId);
+    assertThat(receipt.getStatus()).isEqualTo(NotificationStatus.SENT);
+
+    ArgumentCaptor<SimpleMailMessage> mailCaptor = ArgumentCaptor.forClass(SimpleMailMessage.class);
+    verify(mailSender, times(1)).send(mailCaptor.capture());
+    var message = mailCaptor.getValue();
+    assertThat(message.getSubject()).isEqualTo("Transfer blocked");
+    assertThat(message.getText()).contains("Too many transfers");
+  }
+
+  @Test
+  void onTransferBlocked_doesNotEmailRecipient() {
+    when(processedEventRepository.existsById(transferId + ":notification-blocked")).thenReturn(false);
+    when(accountClient.getEmail(senderId)).thenReturn("blocked-sender@example.com");
+
+    notificationProcessor.onTransferBlocked(
+        new TransferBlockedEvent(transferId, senderId, recipientId, amount, "Drains balance", 0.93));
+
+    verify(accountClient, never()).getEmail(recipientId);
+    verify(receiptRepository, never()).save(argThat(r -> r.getAccountId().equals(recipientId)));
+  }
+
+  @Test
+  void onTransferBlocked_alreadyProcessed_isNoOp() {
+    when(processedEventRepository.existsById(transferId + ":notification-blocked")).thenReturn(true);
+
+    notificationProcessor.onTransferBlocked(
+        new TransferBlockedEvent(transferId, senderId, recipientId, amount, "Too many transfers", 0.93));
+
+    verify(accountClient, never()).getEmail(any());
+    verify(mailSender, never()).send(any(SimpleMailMessage.class));
+    verify(receiptRepository, never()).save(any());
+  }
+
+  @Test
+  void onTransferBlocked_senderEmailNotFound_doesNothing() {
+    when(processedEventRepository.existsById(transferId + ":notification-blocked")).thenReturn(false);
+    when(accountClient.getEmail(senderId)).thenThrow(new IllegalArgumentException("Account not found"));
+
+    notificationProcessor.onTransferBlocked(
+        new TransferBlockedEvent(transferId, senderId, recipientId, amount, "Too many transfers", 0.93));
+
+    verify(mailSender, never()).send(any(SimpleMailMessage.class));
+    verify(receiptRepository, never()).save(any());
   }
 
   // ──────────────────────────────────────────────

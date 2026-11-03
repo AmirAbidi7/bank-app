@@ -16,6 +16,7 @@ import com.bank.app.notification.entity.Receipt;
 import com.bank.app.notification.enums.NotificationStatus;
 import com.bank.app.notification.event.CashDepositedEvent;
 import com.bank.app.notification.event.CashWithdrawnEvent;
+import com.bank.app.notification.event.TransferBlockedEvent;
 import com.bank.app.notification.event.TransferCompletedEvent;
 import com.bank.app.notification.event.TransferFailedEvent;
 import com.bank.app.notification.repository.ProcessedEventRepository;
@@ -46,6 +47,56 @@ public class NotificationProcessor {
         event.amount(), false, event.reason());
   }
 
+  @KafkaListener(topics = "transfer-blocked", groupId = "notification-service")
+  public void onTransferBlocked(TransferBlockedEvent event) {
+    String key = event.transferId() + ":notification-blocked";
+    if (processedEventRepository.existsById(key)) {
+      return;
+    }
+
+    String email;
+    try {
+      email = accountClient.getEmail(event.senderId());
+    } catch (IllegalArgumentException e) {
+      log.warn("Failed to resolve sender email for blocked transfer {}", event.transferId());
+      return;
+    }
+
+    sendBlockedEmail(event.transferId(), event.senderId(), email, event.amount(), event.reason());
+    processedEventRepository.save(new ProcessedEvent(key));
+  }
+
+  private void sendBlockedEmail(UUID transferId, UUID accountId, String email, BigDecimal amount, String reason) {
+    Receipt receipt = new Receipt();
+    receipt.setTransferId(transferId);
+    receipt.setAccountId(accountId);
+    receipt.setRecipientEmail(email);
+    receipt.setAmount(amount);
+
+    try {
+      var message = new SimpleMailMessage();
+      message.setTo(email);
+      message.setSubject("Transfer blocked");
+      message.setText(buildBlockedBody(amount, reason));
+      mailSender.send(message);
+      receipt.setStatus(NotificationStatus.SENT);
+    } catch (MailException e) {
+      log.warn("Failed to send email to {}: {}", email, e.getMessage());
+      receipt.setStatus(NotificationStatus.FAILED);
+      receipt.setFailureReason(e.getMessage());
+    }
+
+    receiptRepository.save(receipt);
+  }
+
+  private String buildBlockedBody(BigDecimal amount, String reason) {
+    var body = "Your transfer of $" + amount.toPlainString() + " was blocked by the fraud detection system.";
+    if (reason != null && !reason.isBlank()) {
+      body = body + " Reason: " + reason;
+    }
+    return body;
+  }
+
   @KafkaListener(topics = "cash-deposited", groupId = "notification-service")
   public void onCashDeposited(CashDepositedEvent event) {
     processCashOperation(event.operationId(), event.accountId(), event.amount(), "deposited");
@@ -68,7 +119,6 @@ public class NotificationProcessor {
       email = accountClient.getEmail(accountId);
     } catch (IllegalArgumentException e) {
       log.warn("Failed to resolve email for cash {} {}: {}", verb, operationId, e.getMessage());
-      processedEventRepository.save(new ProcessedEvent(key));
       return;
     }
 
@@ -109,7 +159,6 @@ public class NotificationProcessor {
       senderEmail = accountClient.getEmail(senderId);
     } catch (IllegalArgumentException e) {
       log.warn("Failed to resolve sender email for transfer {}: {}", transferId, e.getMessage());
-      processedEventRepository.save(new ProcessedEvent(key));
       return;
     }
 

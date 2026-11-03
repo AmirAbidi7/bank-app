@@ -16,6 +16,7 @@ export interface User {
   firstName: string;
   lastName: string;
   email: string;
+  roles: string[];
 }
 
 export interface AuthResponse {
@@ -23,6 +24,7 @@ export interface AuthResponse {
   firstName: string;
   lastName: string;
   email: string;
+  roles: string[];
   accessToken: string;
   refreshToken: string;
 }

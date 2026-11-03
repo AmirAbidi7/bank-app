@@ -55,6 +55,8 @@ services:
       JWT_PRIVATE_KEY_PATH: /etc/keys/private.pem
       JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
       SERVICE_API_KEY: "${AUTH_API_KEY:-dev-auth-api-key}"
+      ADMIN_EMAIL: "${ADMIN_EMAIL:-admin@bank.local}"
+      ADMIN_PASSWORD: "${ADMIN_PASSWORD:-ChangeMe123!}"
     volumes:
       - ./config/keys:/etc/keys:ro
     depends_on:
@@ -119,6 +121,9 @@ services:
       POSTGRES_PASSWORD: postgres
       KAFKA_BOOTSTRAP_SERVERS: kafka:9092
       JWT_PUBLIC_KEY_PATH: /etc/keys/public.pem
+      FRAUD_SERVICE_URL: http://fraud-service:8085
+      ACCOUNT_SERVICE_URL: http://account-service:8081
+      ACCOUNT_SERVICE_API_KEY: "${ACCOUNT_API_KEY:-dev-account-api-key}"
     volumes:
       - ./config/keys:/etc/keys:ro
     depends_on:
@@ -126,6 +131,30 @@ services:
         condition: service_healthy
       kafka:
         condition: service_healthy
+      fraud-service:
+        condition: service_healthy
+
+  fraud-service:
+    build:
+      context: ./fraud-service
+      dockerfile: ./Dockerfile
+    container_name: fraud-service
+    ports:
+      - "8085:8085"
+    environment:
+      MODEL_PATH: /srv/app/model/model.txt
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://localhost:8085/health').read()",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   mailhog:
     image: mailhog/mailhog:v1.0.1

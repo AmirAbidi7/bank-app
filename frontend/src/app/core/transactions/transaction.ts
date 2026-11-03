@@ -8,7 +8,7 @@ export interface TransferRequest {
 export interface TransferResponse {
   id: string;
   amount: number;
-  status: 'PENDING' | 'COMPLETED' | 'FAILED';
+  status: 'PENDING' | 'COMPLETED' | 'FAILED' | 'FRAUD_BLOCKED';
   senderAccountId: string;
   recipientAccountId: string;
   createdAt: string;
