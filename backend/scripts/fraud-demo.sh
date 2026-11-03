@@ -8,6 +8,8 @@ ADMIN_EMAIL="${ADMIN_EMAIL:-admin@bank.local}"
 ADMIN_PASSWORD="${ADMIN_PASSWORD:-ChangeMe123!}"
 USER_EMAIL="fraud-demo-$(date +%s)@bank.local"
 USER_PASSWORD="Demo1234!"
+SENDER_CARD="61$(printf '%014d' $((RANDOM % 100000000000000)))"
+RECIPIENT_CARD="62$(printf '%014d' $((RANDOM % 100000000000000)))"
 
 json() { jq -n "$@"; }
 
@@ -31,8 +33,9 @@ create_account() {
   local card="$2"
   local balance="$3"
   curl -sS -X POST "$BASE_URL/api/accounts" \
+    -H "Authorization: Bearer $USER_ACCESS" \
     -H 'Content-Type: application/json' \
-    -d "$(json --arg name "$name" --arg card "$card" --argjson expMonth 12 --argjson expYear 2030 --argjson bal "$balance" \
+    -d "$(json --arg name "$name" --arg card "$card" --argjson expMonth 12 --argjson expYear 29 --argjson bal "$balance" \
       '{name: $name, cardNumber: $card, expiryMonth: $expMonth, expiryYear: $expYear, initialBalance: $bal}')"
 }
 
@@ -48,10 +51,10 @@ assert_status() {
 USER_RESP=$(register_user)
 USER_ACCESS="$(echo "$USER_RESP" | jq -r .accessToken)"
 
-SENDER=$(create_account "Fraud Demo Sender" "6000000000000001" 5000)
+SENDER=$(create_account "Fraud Demo Sender" "$SENDER_CARD" 5000)
 SENDER_ID="$(echo "$SENDER" | jq -r .id)"
 
-RECIPIENT=$(create_account "Fraud Demo Recipient" "6000000000000002" 5000)
+RECIPIENT=$(create_account "Fraud Demo Recipient" "$RECIPIENT_CARD" 5000)
 RECIPIENT_ID="$(echo "$RECIPIENT" | jq -r .id)"
 
 NORMAL=$(curl -sS -X POST "$BASE_URL/api/transfers" \
@@ -60,7 +63,14 @@ NORMAL=$(curl -sS -X POST "$BASE_URL/api/transfers" \
   -d "$(json --arg s "$SENDER_ID" --arg r "$RECIPIENT_ID" --argjson amt 100 \
     '{senderAccountId: $s, recipientAccountId: $r, amount: $amt, idempotencyKey: "fraud-demo-normal-1"}')")
 echo "Normal transfer: $(echo "$NORMAL" | jq -r .status)"
-assert_status "$(echo "$NORMAL" | jq -r .status)" "COMPLETED"
+TRANSFER_ID="$(echo "$NORMAL" | jq -r .id)"
+NORMAL_STATUS="$(echo "$NORMAL" | jq -r .status)"
+for _ in $(seq 1 30); do
+  NORMAL_STATUS="$(curl -sS -H "Authorization: Bearer $USER_ACCESS" "$BASE_URL/api/transfers/$TRANSFER_ID" | jq -r .status)"
+  if [ "$NORMAL_STATUS" = "COMPLETED" ]; then break; fi
+  sleep 1
+done
+assert_status "$NORMAL_STATUS" "COMPLETED"
 
 BLOCKED=$(curl -sS -X POST "$BASE_URL/api/transfers" \
   -H "Authorization: Bearer $USER_ACCESS" \
